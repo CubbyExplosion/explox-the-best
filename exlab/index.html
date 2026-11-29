@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exlab - Game Maker</title>
+<style>
+:root { --bg: #12142e; --panel: #1c2050; --panel2: #262b66; --ink: #f2f4ff; --muted: #a8b0e0; --acc: #ffd34e; --good: #3ddc6a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(circle at 20% 0, #2a2f7a, var(--bg) 60%); color: var(--ink); font: 15px/1.35 system-ui, sans-serif; min-height: 100vh; }
+header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; background: #0c0e24; border-bottom: 3px solid var(--acc); }
+header h1 { margin: 0; font-size: 22px; letter-spacing: 1px; } header h1 b { color: var(--acc); } header small { color: var(--muted); }
+button, select, input { font: inherit; } button { background: var(--panel2); color: var(--ink); border: 2px solid #3a4090; border-radius: 10px; padding: 6px 12px; cursor: pointer; } button:hover { border-color: var(--acc); }
+button.go { background: #1f8a46; border-color: #3ddc6a; font-weight: 800; } button.stop { background: #a02a2a; border-color: #ff6a6a; font-weight: 800; }
+input, select { background: #0f1230; color: var(--ink); border: 2px solid #3a4090; border-radius: 8px; padding: 5px 8px; max-width: 100%; }
+main { display: grid; grid-template-columns: 330px minmax(300px, 1fr) 500px; gap: 10px; padding: 10px; align-items: start; }
+@media (max-width: 1150px) { main { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 3px solid #2e3478; border-radius: 14px; padding: 10px; }
+h2 { margin: 0 0 8px; font-size: 15px; color: var(--acc); letter-spacing: 1px; }
+.cats { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; } .cats button { padding: 3px 8px; font-size: 13px; } .cats button.on { background: var(--acc); color: #1a1240; border-color: var(--acc); font-weight: 800; }
+#plist { max-height: 62vh; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.pb { text-align: left; border-radius: 8px; padding: 5px 9px; font-size: 14px; border: 2px solid transparent; color: #fff; }
+.pb:hover { filter: brightness(1.25); border-color: #fff; }
+.c-Events { background: #b8860b; } .c-Motion { background: #2a62c0; } .c-Looks { background: #7a3fc0; } .c-Characters { background: #c0407a; } .c-Say { background: #b04aa0; } .c-Control { background: #c07a1f; } .c-Conditions { background: #2a9a8a; } .c-Variables { background: #c05a2a; } .c-Game { background: #3a9a3a; } .c-Physics { background: #4a6a90; } .c-Spawn { background: #a03a3a; } .c-Sound { background: #8a2ab0; } .c-Effects { background: #d0508a; } .c-Smart { background: #3a7ac0; }
+#script { display: flex; flex-direction: column; gap: 3px; min-height: 240px; max-height: 70vh; overflow: auto; }
+.row { display: flex; align-items: center; gap: 4px; } .row .blk { flex: 1; border-radius: 8px; padding: 5px 9px; font-size: 14px; cursor: pointer; border: 2px solid transparent; } .row .blk.sel { border-color: #fff; box-shadow: 0 0 0 2px var(--acc); } .row .tiny { padding: 1px 6px; font-size: 12px; }
+.hat { border-radius: 14px 14px 8px 8px !important; font-weight: 800; }
+.stagewrap { display: flex; flex-direction: column; gap: 8px; align-items: center; } canvas#stage { width: 100%; max-width: 480px; aspect-ratio: 4/3; background: #000; border-radius: 12px; border: 4px solid #0c0e24; touch-action: none; }
+.sprites { display: flex; flex-wrap: wrap; gap: 6px; } .sp { background: var(--panel2); border: 3px solid #3a4090; border-radius: 10px; padding: 4px; text-align: center; cursor: pointer; width: 78px; font-size: 12px; } .sp.on { border-color: var(--acc); } .sp canvas { width: 48px; height: 48px; display: block; margin: 0 auto 2px; }
+.props { display: grid; grid-template-columns: 90px 1fr; gap: 6px; align-items: center; margin-top: 8px; } .props label { color: var(--muted); font-size: 13px; }
+.note { color: var(--muted); font-size: 13px; } #count { color: var(--good); font-weight: 800; }
+</style>
+</head>
+<body>
+<header>
+  <h1><b>EX</b>LAB <small>Game Maker</small></h1>
+  <input id="pname" value="My Game" size="14" aria-label="Game name">
+  <button id="bnew">New</button><button id="bsave">Save</button>
+  <select id="bload"><option value="">Load a game...</option></select>
+  <select id="bex"><option value="">Examples...</option><option value="stars">Catch the stars</option><option value="dodge">Dodge the rocks</option></select>
+  <button id="bexp">Export file</button><label class="note">Import <input type="file" id="bimp" accept=".json" style="max-width:150px"></label>
+  <span class="note" style="margin-left:auto"><span id="count">10,000</span> blocks · 500 characters</span>
+</header>
+<main>
+  <section class="card"><h2>BLOCKS</h2>
+    <div class="cats" id="cats"></div>
+    <input id="search" type="search" placeholder="Search 10,000 blocks..." style="width:100%;margin-bottom:6px">
+    <div id="plist"></div>
+    <p class="note" id="pnote"></p>
+  </section>
+  <section class="card"><h2>SCRIPT FOR <span id="sname"></span></h2>
+    <p class="note">Click a block on the left to add it. Click a block here to pick where the next one goes. Yellow blocks start a script. Blocks with a loop need an <b>end</b> (added for you).</p>
+    <div id="script"></div>
+    <details open style="margin-top:8px"><summary class="note" style="cursor:pointer"><b>✍ Write it in words</b></summary>
+      <p class="note">Type one step per line, like the block names. I understand lots of ways to say things (go, walk, run = move; "when I press space"; "play C4"). As you type, matching blocks pop up - tap one to use it. All 10,000 block names work as prompts. Example:<br><code>when left arrow pressed<br>move left 10<br>play note C4 for 0.25 sec</code></p>
+      <textarea id="words" rows="6" style="width:100%;background:#0f1230;color:#f2f4ff;border:2px solid #3a4090;border-radius:8px;padding:6px;font:inherit" placeholder="when space pressed&#10;play note A4 for 0.5 sec"></textarea>
+      <div id="wsug" style="display:flex;flex-direction:column;gap:3px;margin-top:4px"></div>
+      <div style="margin-top:6px"><button class="go" id="wbuild">Build blocks</button> <button id="wclear">Clear box</button></div>
+      <p class="note" id="wmsg"></p>
+    </details>
+  </section>
+  <section class="card stagewrap">
+    <div style="display:flex;gap:8px"><button class="go" id="play">▶ Play</button><button class="stop" id="stopb">■ Stop</button></div>
+    <canvas id="stage" width="480" height="360"></canvas>
+    <p class="note" style="margin:0">Arrow keys, letters and space work. Click sprites on the stage.</p>
+    <div style="width:100%"><h2>SPRITES</h2><div class="sprites" id="sprites"></div>
+      <div style="margin-top:8px"><button id="addsp">+ Sprite</button> <button id="delsp">Delete sprite</button></div>
+      <div class="props">
+        <label>Name</label><input id="p-name"><label>Shape</label><select id="p-shape"></select><label>Colour</label><select id="p-color"></select>
+        <label>Character</label><select id="p-char"></select><label>Start x, y</label><span><input id="p-x" type="number" style="width:80px"> <input id="p-y" type="number" style="width:80px"></span><label>Size %</label><input id="p-size" type="number" style="width:90px">
+      </div>
+    </div>
+  </section>
+</main>
+<script src="blocks.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>

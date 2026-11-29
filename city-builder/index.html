@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>City Builder</title>
+<style>
+:root { --bg: #0d1a24; --panel: #14283a; --panel2: #1d3a54; --ink: #eef6ff; --muted: #9bb6cf; --acc: #5fd4a0; --gold: #ffd54f; --bad: #ff7a6a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.35 system-ui, sans-serif; min-height: 100vh; }
+button { font: inherit; background: var(--panel2); color: var(--ink); border: 2px solid #3a6a94; border-radius: 9px; padding: 5px 10px; cursor: pointer; } button:hover:not(:disabled) { border-color: var(--acc); } button:disabled { opacity: .4; cursor: default; }
+button.go { background: #1f8a5c; border-color: var(--acc); font-weight: 800; } button.on { background: var(--acc); color: #0d1a24; border-color: var(--acc); font-weight: 800; }
+#top { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 8px 12px; background: #07111a; border-bottom: 3px solid var(--acc); position: sticky; top: 0; z-index: 5; }
+#top .t { font-size: 18px; font-weight: 800; letter-spacing: 1px; } .st { color: var(--muted); font-size: 13px; } .st b { display: block; color: var(--ink); font-size: 16px; }
+.meter { width: 120px; height: 12px; background: #07111a; border: 1px solid #3a6a94; border-radius: 6px; overflow: hidden; } .meter i { display: block; height: 100%; width: 0; background: var(--acc); }
+#wrap { display: grid; grid-template-columns: minmax(300px, 1fr) 380px; gap: 10px; padding: 10px; align-items: start; }
+@media (max-width: 1000px) { #wrap { grid-template-columns: 1fr; } }
+canvas#city { width: 100%; height: min(68vh, 640px); min-height: 380px; border: 3px solid #2a5a84; border-radius: 12px; background: #0a1520; display: block; cursor: pointer; }
+.card { background: var(--panel); border: 3px solid #2a5a84; border-radius: 14px; padding: 10px; margin-bottom: 10px; }
+h2 { margin: 0 0 8px; font-size: 14px; color: var(--acc); letter-spacing: 1px; }
+.note { color: var(--muted); font-size: 13px; } .bad { color: var(--bad); } .good { color: var(--acc); }
+#cats { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; } #cats button { padding: 4px 8px; font-size: 13px; display: flex; gap: 5px; align-items: center; } .chip { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex: none; }
+#qty { display: flex; gap: 5px; align-items: center; margin-bottom: 8px; }
+#list { max-height: 470px; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+.row { background: var(--panel2); border-radius: 9px; padding: 5px 8px; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; } .row.lock { opacity: .45; } .row .nm { font-weight: 700; display: flex; gap: 6px; align-items: center; } .row .btns { display: flex; gap: 4px; grid-row: span 2; } .row .btns button { padding: 3px 8px; font-size: 13px; }
+.need { display: grid; grid-template-columns: 78px 1fr 40px; gap: 6px; align-items: center; font-size: 13px; margin: 3px 0; } .need .meter { width: 100%; }
+#log { height: 100px; overflow: auto; font-size: 13px; color: var(--muted); }
+#tip { min-height: 22px; margin: 6px 0; font-size: 14px; }
+#banner { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); background: #07111add; border: 2px solid var(--gold); color: var(--gold); padding: 10px 22px; border-radius: 12px; font-weight: 800; display: none; z-index: 9; text-align: center; max-width: 90vw; }
+</style>
+</head>
+<body>
+<div id="top"></div>
+<div id="wrap">
+  <div>
+    <div id="vbar" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><button id="vL">Turn left (Q)</button><button id="vR">Turn right (E)</button><button id="vZi">Zoom in (+)</button><button id="vZo">Zoom out (-)</button><button id="vF">Fit all</button><span style="flex:1"></span><span id="land" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"></span></div>
+    <canvas id="city" width="960" height="600"></canvas>
+    <div id="tip" class="note">Click a square to look at a building. 1000 squares to fill.</div>
+    <div class="card"><h2>YOUR CITY</h2><div id="actions" style="display:flex;gap:8px;flex-wrap:wrap"></div><p class="note" id="hint"></p></div>
+  </div>
+  <div>
+    <div class="card"><h2>BUILD (700 BUILDINGS)</h2><div id="cats"></div><div id="qty"></div><div id="list"></div></div>
+    <div class="card"><h2>WHAT YOUR PEOPLE NEED</h2><div id="needs"></div></div>
+    <div class="card"><h2>BUSINESSES AND INVENTIONS</h2><div id="biz"></div></div>
+    <div class="card"><h2>TV SHOWS</h2><div id="tv"></div></div>
+    <div class="card"><h2>IDEA MACHINE (10,000,000 SHOW IDEAS)</h2><div id="ideas"></div></div>
+    <div class="card"><h2>PUBLIC HOLIDAYS</h2><div id="hols"></div></div>
+    <div class="card"><h2>GOVERNMENT</h2><div id="gov"></div></div>
+    <div class="card"><h2>LAWS</h2><div id="laws"></div></div>
+    <div class="card"><h2>WAR</h2><div id="war"></div></div>
+    <div class="card"><h2>SOUND LIBRARY</h2><div id="sfxl"></div></div>
+    <div class="card"><h2>NEWS</h2><div id="log"></div></div>
+  </div>
+</div>
+<div id="banner"></div>
+<script src="view.js"></script>
+<script src="sfx.js"></script>
+<script src="ideas.js"></script>
+<script src="tv.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

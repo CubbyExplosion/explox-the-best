@@ -1,0 +1,1 @@
+var COMIC_PAGES = 40;

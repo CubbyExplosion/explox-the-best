@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moon Base Builder</title>
+<style>
+:root { --bg: #070a1c; --panel: #131a3a; --panel2: #1d2656; --ink: #eaf0ff; --muted: #9aa8d8; --acc: #6ad4ff; --good: #5cf08a; --bad: #ff6f6a; --gold: #ffd54f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.35 system-ui, sans-serif; min-height: 100vh; }
+button { font: inherit; background: var(--panel2); color: var(--ink); border: 2px solid #3a4a9a; border-radius: 10px; padding: 6px 12px; cursor: pointer; } button:hover:not(:disabled) { border-color: var(--acc); } button:disabled { opacity: .45; cursor: default; }
+button.go { background: #1f8a46; border-color: var(--good); font-weight: 800; }
+#top { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 8px 12px; background: #04060f; border-bottom: 3px solid var(--acc); }
+#top b.t { font-size: 18px; letter-spacing: 1px; } .res { display: flex; align-items: center; gap: 5px; color: var(--muted); } .res b { color: var(--ink); min-width: 38px; }
+.res canvas { width: 22px; height: 22px; }
+#wrap { display: grid; grid-template-columns: minmax(300px, 1fr) 330px; gap: 10px; padding: 10px; align-items: start; }
+@media (max-width: 960px) { #wrap { grid-template-columns: 1fr; } }
+canvas#scene { width: 100%; aspect-ratio: 16/9; border-radius: 12px; border: 3px solid #26338a; background: #000; display: block; touch-action: none; }
+.card { background: var(--panel); border: 3px solid #26338a; border-radius: 14px; padding: 10px; margin-bottom: 10px; }
+h2 { margin: 0 0 8px; font-size: 15px; color: var(--acc); letter-spacing: 1px; }
+.list { display: flex; flex-direction: column; gap: 5px; max-height: 340px; overflow: auto; }
+.it { display: flex; gap: 8px; align-items: center; background: var(--panel2); border-radius: 10px; padding: 5px 8px; } .it canvas { width: 44px; height: 38px; flex: none; } .it .tx { flex: 1; font-size: 13px; } .it .tx b { font-size: 14px; }
+.note { color: var(--muted); font-size: 13px; } .good { color: var(--good); } .bad { color: var(--bad); }
+#log { height: 90px; overflow: auto; font-size: 13px; color: var(--muted); }
+#ctl { display: none; gap: 8px; justify-content: center; margin-top: 8px; } #ctl button { padding: 14px 22px; font-size: 18px; touch-action: none; }
+#banner { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); background: #04060fdd; border: 2px solid var(--gold); color: var(--gold); padding: 10px 22px; border-radius: 12px; font-weight: 800; display: none; z-index: 9; max-width: 90vw; text-align: center; }
+</style>
+</head>
+<body>
+<div id="top"></div>
+<div id="wrap">
+  <div><div id="bases" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"></div><canvas id="scene" width="960" height="540"></canvas><div id="ctl"><button id="bl">Left</button><button id="bt">Thrust</button><button id="br">Right</button></div><p class="note" id="hint"></p></div>
+  <div><div class="card" id="side"></div><div class="card"><h2>RESEARCH</h2><div class="list" id="res"></div></div><div class="card"><h2>WAR ROOM</h2><div id="war"><p class="note">Land first.</p></div></div><div class="card"><h2>NEWS</h2><div id="log"></div></div></div>
+</div>
+<div id="banner"></div>
+<script src="game.js"></script>
+</body>
+</html>
