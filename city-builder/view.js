@@ -9,7 +9,8 @@
   const hash = n => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return (n >>> 0); };
   const rgbCache = {}; function rgb(h) { let v = rgbCache[h]; if (!v) { const n = parseInt(h.slice(1), 16); v = rgbCache[h] = [n >> 16, (n >> 8) & 255, n & 255]; } return v; }
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-  function lit(h, f) { const v = rgb(h), k = f * L; return "rgb(" + clamp(Math.round(v[0] * k), 0, 255) + "," + clamp(Math.round(v[1] * k), 0, 255) + "," + clamp(Math.round(v[2] * k), 0, 255) + ")"; }
+  let TINT = [1, 1, 1];
+  function lit(h, f) { const v = rgb(h), k = f * L; return "rgb(" + clamp(Math.round(v[0] * k * TINT[0]), 0, 255) + "," + clamp(Math.round(v[1] * k * TINT[1]), 0, 255) + "," + clamp(Math.round(v[2] * k * TINT[2]), 0, 255) + ")"; }
   function mix(a, b, t) { const p = rgb(a), q = rgb(b); const h = n => ("0" + Math.round(n).toString(16)).slice(-2); return "#" + h(p[0] + (q[0] - p[0]) * t) + h(p[1] + (q[1] - p[1]) * t) + h(p[2] + (q[2] - p[2]) * t); }
   const R = (x, y) => { const dx = x - WW / 2, dy = y - WH / 2; return rot === 0 ? [dx, dy] : rot === 1 ? [-dy, dx] : rot === 2 ? [-dx, -dy] : [dy, -dx]; };
   const P = (rx, ry, z) => [(rx - ry) * TW / 2 * zoom + ox, (rx + ry) * TH / 2 * zoom + oy - z * zoom];
@@ -68,7 +69,10 @@
   // ----- one building -----
   const WALLS = ["#e8d5b5", "#d9a78a", "#c7d0d9", "#e6c78a", "#b8c9a3", "#cfa6c9"], ROOFS = ["#a83a2a", "#7a4a2a", "#3a5a8a", "#6a3a5a"];
   function building(it, s, gx, gy) {
-    const cat = A.CATS[it.ci].k, i = it.i, j = i % 10, f = 0.56 + 0.36 * i / 49, m = (1 - f) / 2, x0 = wx(gx) + m, y0 = wy(gy) + m, a = R(x0, y0), b = R(x0 + f, y0 + f);
+    s = it.id * 31 + 5; const sd = hash(it.id * 7919 + 13), rr = n => ((hash(sd + n * 101) >>> 3) % 1000) / 1000, catk = A.CATS[it.ci].k, tv = catk === "nature" ? .25 : 1;
+    TINT = [1 + (rr(1) - .5) * .5 * tv, 1 + (rr(2) - .5) * .5 * tv, 1 + (rr(3) - .5) * .5 * tv];
+    const ax = .82 + rr(4) * .18, ay = .82 + rr(5) * .18;
+    const cat = A.CATS[it.ci].k, i = it.i, j = i % 10, f = 0.56 + 0.36 * i / 49, m = (1 - f) / 2, x0 = wx(gx) + m + f * (1 - ax) / 2, y0 = wy(gy) + m + f * (1 - ay) / 2, a = R(x0, y0), b = R(x0 + f * ax, y0 + f * ay);
     const rx0 = Math.min(a[0], b[0]), rx1 = Math.max(a[0], b[0]), ry0 = Math.min(a[1], b[1]), ry1 = Math.max(a[1], b[1]), cx = (rx0 + rx1) / 2, cy = (ry0 + ry1) / 2, col = A.CATS[it.ci].col, wall = mix(col, "#aab0b8", 0.5);
     ground(rx0 - m, ry0 - m, rx1 + m, ry1 + m, "#7e8189", 0.2);
     let hh = 20;
@@ -85,9 +89,23 @@
       case "shops": { hh = 10 + i * 1.7; shadow(rx0, ry0, rx1, ry1, hh); box(rx0, ry0, rx1, ry1, 0, hh, mix("#ffb060", "#f4e8d0", .45), true); const aw = (u0, u1) => [P(rx0 + (rx1 - rx0) * u0, ry1, hh * .5), P(rx0 + (rx1 - rx0) * u1, ry1, hh * .5), P(rx0 + (rx1 - rx0) * u1, ry1 + .09, hh * .4), P(rx0 + (rx1 - rx0) * u0, ry1 + .09, hh * .4)]; for (let k = 0; k < 6; k++) poly(aw(k / 6, (k + 1) / 6), lit(k % 2 ? "#ffffff" : "#e8553c", .95)); box(cx - .12, cy - .03, cx + .12, cy + .03, hh, hh + 5, "#ffd54f"); break; }
       case "vacation": { hh = 10 + i * 2; shadow(rx0, ry0, rx1, ry1, hh); ground(rx0, ry0, rx1, ry1, "#e8d9a0", .5); const pw = (rx1 - rx0); poly([P(rx0 + pw * .55, ry0 + pw * .1, 1), P(rx1 - .04, ry0 + pw * .1, 1), P(rx1 - .04, ry0 + pw * .55, 1), P(rx0 + pw * .55, ry0 + pw * .55, 1)], lit("#4ac8ee", 1.1)); if (j === 0) { box(rx0 + .06, cy, cx + .02, ry1 - .06, 0, 12, "#e8c07a"); pyr(rx0 + .04, cy - .02, cx + .04, ry1 - .04, 12, 8, "#b5452f"); } else { box(rx0 + .04, cy - .1, cx + .08, ry1 - .04, 0, hh, "#f4f0e8", true); box(rx0 + .02, cy - .12, cx + .1, ry1 - .02, hh, hh + 2, "#2fbfc0"); } palm(rx0 + .1, ry0 + .12, .9); palm(rx1 - .1, ry1 - .12, 1); break; }
       case "education": { hh = 12 + i * 2.2; shadow(rx0, ry0, rx1, ry1, hh); box(rx0, ry0, rx1, ry1, 0, hh, "#b5654a", true); box(rx0 - .02, ry0 - .02, rx1 + .02, ry1 + .02, hh, hh + 2.5, "#e8dcc8"); for (let k = 0; k < 3; k++) cyl(rx0 + (rx1 - rx0) * (k + .5) / 3, ry1 + .06, .035, 0, hh * .8, "#f0ece0"); const fp = P(cx, cy, hh + 2.5), fe = P(cx, cy, hh + 20); c.strokeStyle = "#ddd"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(fp[0], fp[1]); c.lineTo(fe[0], fe[1]); c.stroke(); poly([fe, [fe[0] + 8 * zoom, fe[1] + 2.5 * zoom], [fe[0], fe[1] + 5 * zoom]], "#3a8af0"); break; }
+      case "military": { hh = 8 + i * 1.1; shadow(rx0, ry0, rx1, ry1, hh); ground(rx0, ry0, rx1, ry1, "#6a6a52", .5); const k0 = .08; box(rx0 + k0, ry0 + k0, rx1 - k0, ry1 - k0, 0, hh, mix("#6f8f5a", "#4a5a3a", .35), true); box(rx0 + k0 - .02, ry0 + k0 - .02, rx1 - k0 + .02, ry1 - k0 + .02, hh, hh + 2, "#3f4a32"); const tw = 1 + Math.floor(i / 17); for (let k = 0; k < tw; k++) { const tx = rx0 + (rx1 - rx0) * (k + .5) / tw; box(tx - .07, ry0 + .02, tx + .07, ry0 + .16, hh + 2, hh + 11 + (i % 10), "#556644"); } const fx = rx1 - .1, fy = ry1 - .1, fb = P(fx, fy, hh + 2), ft = P(fx, fy, hh + 22); c.strokeStyle = lit("#ddd", 1); c.lineWidth = Math.max(1, 1.2 * zoom); c.beginPath(); c.moveTo(fb[0], fb[1]); c.lineTo(ft[0], ft[1]); c.stroke(); const wv = Math.sin(T * 4) * 1.5 * zoom; c.fillStyle = "#c0392b"; c.fillRect(ft[0], ft[1], 9 * zoom, 5 * zoom + wv); for (let k = 0; k < 6; k++) { const sx = rx0 + (rx1 - rx0) * (k + .5) / 6; box(sx - .04, ry1 + .0, sx + .04, ry1 + .08, 0, 3, "#b9a37a"); } break; }
       case "industry": { hh = 12 + i * 1.6; shadow(rx0, ry0, rx1, ry1, hh); box(rx0, ry0, rx1, ry1, 0, hh, "#6a6e78", true); const n = 1 + Math.floor(i / 17); for (let k = 0; k < n; k++) { const px = rx0 + (rx1 - rx0) * (k + .5) / n; cyl(px, cy - .05, .07, hh, hh + 14, "#8a4a3a"); smoke(px, cy - .05, hh + 14, s + k); } break; }
       default: { hh = 18 + i * 3; shadow(rx0, ry0, rx1, ry1, hh); const tiers = 3; for (let k = 0; k < tiers; k++) { const sh = k * (rx1 - rx0) * .17; box(rx0 + sh, ry0 + sh, rx1 - sh, ry1 - sh, k * hh / tiers, (k + 1) * hh / tiers, "#e8c24a", zoom > .5 ? "#fff0a0" : false); } cone(cx, cy, (rx1 - rx0) * .12, hh, hh + 14 + i * .6, "#ffd54f"); glow(cx, cy, hh + 8, 36, "rgba(255,213,79,.75)"); break; }
     }
+    if (hh >= 9 && cat !== "nature" && cat !== "transport" && zoom > 0.2) {
+      const ACC = ["#e8553c", "#f2c230", "#3c9be8", "#3cb371", "#a46bd8", "#ffffff", "#2fbfc4", "#ec7fb2"], acc = ACC[(sd >>> 5) % 8], pick3 = [(sd >>> 9) % 8, (sd >>> 12) % 8, (sd >>> 15) % 8];
+      const has = k => pick3.indexOf(k) >= 0, W2 = rx1 - rx0, D2 = ry1 - ry0;
+      if (has(0)) { const ax2 = rx0 + W2 * (.2 + rr(6) * .6), ay2 = ry0 + D2 * (.2 + rr(7) * .6); cyl(ax2, ay2, .012, hh, hh + 12 + rr(8) * 10, "#999"); const tp = P(ax2, ay2, hh + 12 + rr(8) * 10); ell(tp[0], tp[1], 1.6 * zoom + .6, 1.6 * zoom + .6, night > .3 ? "#ff4040" : "#cc3030"); }
+      if (has(1)) { const tx = rx0 + W2 * .7, ty = ry0 + D2 * .3; cyl(tx, ty, .09, hh, hh + 8, mix("#8a6a4a", acc, .15)); }
+      if (has(2)) { const z0 = hh * (.35 + rr(9) * .3); poly([P(rx1, ry0, z0), P(rx1, ry1, z0), P(rx1, ry1, z0 + 3.2), P(rx1, ry0, z0 + 3.2)], lit(acc, .9)); poly([P(rx0, ry1, z0), P(rx1, ry1, z0), P(rx1, ry1, z0 + 3.2), P(rx0, ry1, z0 + 3.2)], lit(acc, .7)); }
+      if (has(3)) { for (let k = 0; k < 2; k++) { const ux = rx0 + W2 * (.15 + k * .4), uy = ry0 + D2 * (.55 - k * .2); box(ux, uy, ux + W2 * .18, uy + D2 * .18, hh, hh + 3, "#b8bec6"); } }
+      if (has(4)) { const aw = W2 * .3, ad = D2 * .45; box(rx1, ry0 + D2 * .25, rx1 + aw, ry0 + D2 * .25 + ad, 0, hh * .4, mix(wall, acc, .25), zoom > .35); }
+      if (has(5)) { const dx = rx0 + W2 * .3, dy = ry0 + D2 * .7, d0 = P(dx, dy, hh + 2), r0 = 5 * zoom + 1; ell(d0[0], d0[1] - 3 * zoom, r0, r0 * .8, lit("#e8ecf0", 1)); c.strokeStyle = lit("#888", 1); c.lineWidth = Math.max(1, zoom); c.beginPath(); c.moveTo(d0[0], d0[1]); c.lineTo(d0[0], d0[1] - 3 * zoom); c.stroke(); }
+      if (has(6)) { const px = rx0 + W2 * .8, py = ry0 + D2 * .75; box(px, py, px + W2 * .1, py + D2 * .1, hh, hh + 7, "#7a6a60"); }
+      if (has(7)) { const bx = rx0 + W2 * .12, by = ry1 - .02, b0 = P(bx, by, hh), b1 = P(bx, by, hh + 15); c.strokeStyle = lit("#ddd", 1); c.lineWidth = Math.max(1, zoom); c.beginPath(); c.moveTo(b0[0], b0[1]); c.lineTo(b1[0], b1[1]); c.stroke(); c.fillStyle = lit(acc, 1); c.fillRect(b1[0], b1[1], 7 * zoom + 1, 4 * zoom + 1); }
+    }
+    TINT = [1, 1, 1];
     return hh;
   }
   const wy = wx;
