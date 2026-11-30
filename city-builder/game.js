@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const $ = id => document.getElementById(id);
-  const COLS = 40, ROWS = 25, SLOTS = COLS * ROWS, MAXPOP = 1e11, PER = 50, SAVE = "citybuilder-save";
+  const COLS = 40, ROWS = 25, SLOTS = COLS * ROWS, MAXPOP = 1e11, PER = 50, SAVEK = () => (window.CBACC ? CBACC.key() : "citybuilder-save");
 
   // ---------- the 700 buildings: 14 kinds x 50 ----------
   const GROUPS = ["Small", "Local", "City", "Grand", "Mega"];
@@ -55,8 +55,8 @@
   function initOwn() { const o = new Array(SLOTS).fill(false); for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) o[y * COLS + x] = true; return o; }
   let S = fresh(), sup = {}, cov = {}, upkeepBase = 0, dirty = true, calc = {};
   function fresh() { return { money: 700, pop: 0, peak: 0, slots: new Array(SLOTS).fill(-1), own: initOwn(), hol: 0, cool: 0, cat: 0, qty: "1", t: 0, won: false, mil: 0, lv: 0, sol: 0, away: 0, conq: [], war: null, raidT: 200, lp: 0, laws: {}, lawsOn: false, goodT: 0, gov: "", tax: 15, bud: { safety: 100, health: 100, edu: 100 }, term: 0, revT: 0, pen: 0, changing: false, hols: [], reqs: [], biz: [], used: {}, invSeen: {}, invCount: 0, reqId: 0, reqT: 30, bizEver: 0, tvq: [], shows: [], tvT: 45, tvId: 0, tvEver: 0 }; }
-  function load() { try { const j = JSON.parse(localStorage.getItem(SAVE) || "null"); if (j && j.slots && j.slots.length === SLOTS) { S = Object.assign(fresh(), j); if (!j.own) { S.own = initOwn(); } for (let i = 0; i < SLOTS; i++) if (S.slots[i] >= 0) S.own[i] = true; } } catch (e) {} }
-  let lastSave = 0; function save() { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
+  function load() { try { const k = SAVEK(); const j = k ? JSON.parse(localStorage.getItem(k) || "null") : null; if (j && j.slots && j.slots.length === SLOTS) { S = Object.assign(fresh(), j); if (!j.own) { S.own = initOwn(); } for (let i = 0; i < SLOTS; i++) if (S.slots[i] >= 0) S.own[i] = true; } } catch (e) {} }
+  let lastSave = 0; function save() { try { const k = SAVEK(); if (k) localStorage.setItem(k, JSON.stringify(S)); } catch (e) {} }
 
   // ---------- helpers ----------
   const SUF = ["", "K", "M", "B", "T", "Qa", "Qi"];
