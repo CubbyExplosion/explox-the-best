@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const $ = id => document.getElementById(id);
-  const COLS = 40, ROWS = 25, SLOTS = COLS * ROWS, MAXPOP = 1e11, PER = 50, SAVEK = () => (window.CBACC ? CBACC.key() : "citybuilder-save");
+  let COLS = 40, ROWS = 25, SLOTS = COLS * ROWS; const MAXPOP = 1e11, PER = 50, SAVEK = () => (window.CBACC ? CBACC.key() : "citybuilder-save");
 
   // ---------- the 700 buildings: 15 kinds x 50 (700 + 50 military) ----------
   const GROUPS = ["Small", "Local", "City", "Grand", "Mega"];
@@ -56,8 +56,8 @@
   // ---------- state ----------
   function initOwn() { const o = new Array(SLOTS).fill(false); for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) o[y * COLS + x] = true; return o; }
   let S = fresh(), sup = {}, cov = {}, upkeepBase = 0, dirty = true, calc = {};
-  function fresh() { return { money: 700, pop: 0, peak: 0, slots: new Array(SLOTS).fill(-1), own: initOwn(), hol: 0, cool: 0, cat: 0, qty: "1", t: 0, won: false, mil: 0, lv: 0, sol: 0, away: 0, conq: [], war: null, raidT: 200, lp: 0, laws: {}, lawsOn: false, goodT: 0, gov: "", tax: 15, bud: { safety: 100, health: 100, edu: 100 }, term: 0, revT: 0, pen: 0, changing: false, hols: [], reqs: [], biz: [], used: {}, invSeen: {}, invCount: 0, reqId: 0, reqT: 30, bizEver: 0, tvq: [], shows: [], tvT: 45, tvId: 0, tvEver: 0 }; }
-  function load() { try { const k = SAVEK(); const j = k ? JSON.parse(localStorage.getItem(k) || "null") : null; if (j && j.slots && j.slots.length === SLOTS) { S = Object.assign(fresh(), j); if (!j.own) { S.own = initOwn(); } for (let i = 0; i < SLOTS; i++) if (S.slots[i] >= 0) S.own[i] = true; } } catch (e) {} }
+  function fresh() { return { money: 700, pop: 0, peak: 0, cols: COLS, rows: ROWS, slots: new Array(SLOTS).fill(-1), own: initOwn(), hol: 0, cool: 0, cat: 0, qty: "1", t: 0, won: false, mil: 0, lv: 0, sol: 0, away: 0, conq: [], tank: 0, heli: 0, cb: 0, war: null, raidT: 200, lp: 0, laws: {}, lawsOn: false, goodT: 0, gov: "", tax: 15, bud: { safety: 100, health: 100, edu: 100 }, term: 0, revT: 0, pen: 0, changing: false, hols: [], reqs: [], biz: [], used: {}, invSeen: {}, invCount: 0, reqId: 0, reqT: 30, bizEver: 0, tvq: [], shows: [], tvT: 45, tvId: 0, tvEver: 0 }; }
+  function load() { try { const k = SAVEK(); const j = k ? JSON.parse(localStorage.getItem(k) || "null") : null; if (j && j.slots) { const jc = j.cols || 40, jr = j.rows || 25; if (j.slots.length === jc * jr) { COLS = jc; ROWS = jr; SLOTS = COLS * ROWS; S = Object.assign(fresh(), j); S.cols = COLS; S.rows = ROWS; if (!j.own) { S.own = initOwn(); } for (let i = 0; i < SLOTS; i++) if (S.slots[i] >= 0) S.own[i] = true; } } } catch (e) {} }
   let lastSave = 0; function save() { try { const k = SAVEK(); if (k) localStorage.setItem(k, JSON.stringify(S)); } catch (e) {} }
 
   // ---------- helpers ----------
@@ -72,12 +72,20 @@
   // ---------- buying land from other people ----------
   const OWN1 = ["Maria", "Omar", "Chen", "Priya", "Jack", "Aisha", "Luca", "Nina", "Tom", "Yara", "Ben", "Sofia", "Kofi", "Ivan", "Mei", "Leo"], OWN2 = ["Lopez", "Hassan", "Wei", "Patel", "Brown", "Khan", "Rossi", "Petrov", "Smith", "Okafor", "Garcia", "Tanaka", "Evans", "Silva"];
   const ownerOf = s => OWN1[(s * 7 + 3) % OWN1.length] + " " + OWN2[(s * 5 + 1) % OWN2.length];
-  const landPrice = () => Math.round(200 * Math.pow(1.017, Math.max(0, ownedN() - 25)));
+  const landPrice = () => 10000;
+  // the land is endless: when you own land near an edge, the world grows 10 squares on that side
+  function growWorld() {
+    let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (let s = 0; s < SLOTS; s++) if (S.own[s]) { const x = s % COLS, y = Math.floor(s / COLS); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return false; const L = x0 < 5 ? 10 : 0, Rr = x1 >= COLS - 5 ? 10 : 0, T = y0 < 5 ? 10 : 0, B = y1 >= ROWS - 5 ? 10 : 0; if (!(L || Rr || T || B)) return false;
+    const nc = COLS + L + Rr, nr = ROWS + T + B, ns = new Array(nc * nr).fill(-1), no = new Array(nc * nr).fill(false);
+    for (let s = 0; s < SLOTS; s++) { const x = s % COLS, y = Math.floor(s / COLS), n = (y + T) * nc + (x + L); ns[n] = S.slots[s]; no[n] = !!S.own[s]; }
+    COLS = nc; ROWS = nr; SLOTS = nc * nr; S.slots = ns; S.own = no; S.cols = nc; S.rows = nr; sel = -1; if (window.CBView) { CBView.setSel(-1); CBView.setGrid(nc, nr); } dirty = true; return true;
+  }
   function adjacent(s) { const x = s % COLS, y = Math.floor(s / COLS); return [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].some(p => p[0] >= 0 && p[1] >= 0 && p[0] < COLS && p[1] < ROWS && S.own[p[1] * COLS + p[0]]); }
-  function buyPlot(s) { if (s < 0 || S.own[s] || !adjacent(s)) return false; const p = landPrice(); if (S.money < p) return false; S.money -= p; S.own[s] = true; return true; }
+  function buyPlot(s) { if (s < 0 || S.own[s] || !adjacent(s)) return false; const p = landPrice(); if (S.money < p) return false; S.money -= p; S.own[s] = true; growWorld(); return true; }
   function buyNext(n) {
     let bought = 0, spent = 0;
-    while (bought < n) { let best = -1, bd = 1e9; for (let s = 0; s < SLOTS; s++) if (!S.own[s] && adjacent(s)) { const d = (s % COLS) + Math.floor(s / COLS); if (d < bd) { bd = d; best = s; } } if (best < 0) break; const p = landPrice(); if (S.money < p) break; S.money -= p; S.own[best] = true; bought++; spent += p; }
+    while (bought < n) { let cx = 0, cy = 0, cn = 0; for (let s = 0; s < SLOTS; s++) if (S.own[s]) { cx += s % COLS; cy += Math.floor(s / COLS); cn++; } cx /= Math.max(1, cn); cy /= Math.max(1, cn); let best = -1, bd = 1e18; for (let s = 0; s < SLOTS; s++) if (!S.own[s] && adjacent(s)) { const dx = (s % COLS) - cx, dy = Math.floor(s / COLS) - cy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = s; } } if (best < 0) break; const p = landPrice(); if (S.money < p) break; S.money -= p; S.own[best] = true; bought++; spent += p; growWorld(); }
     if (bought) { say("You bought " + bought + " plot" + (bought > 1 ? "s" : "") + " of land for " + fmt(spent) + "."); dirty = true; save(); } return bought;
   }
   function counts() { const c = new Int32Array(ITEMS.length); S.slots.forEach(s => { if (s >= 0) c[s]++; }); return c; }
@@ -342,7 +350,7 @@
     const jobs = Math.min(sup.industry, S.pop * 0.5) * 0.8;
     const shops = Math.min(sup.shops, S.pop * 0.6) * 0.4 * (h / 100) * (at === "market" ? 2 : 1);
     const tour = h >= 30 ? Math.min(sup.vacation, Math.max(S.pop, 10) * 0.3) * 2 * (law("tourism") ? 1.5 : 1) * (at === "tourism" ? 2 : 1) : 0;
-    let gross = (tax + jobs + shops + tour) * (1 + 0.5 * cov.special) * (1 + 0.05 * S.conq.length) * (S.hol > 0 ? 0.5 : 1) * (law("lowtax") ? 0.9 : 1) * (law("hightax") ? 1.2 : 1) * (h >= 90 && hunger < 5 ? 1.05 : 1) * (S.gov === "monarchy" ? 1.05 : 1) * (1 + ag.share) * (S.pen > 0 ? 0.9 : 1) * (S.war && S.war.mil ? 1 - Math.min(.5, S.war.mil / Math.max(1, S.pop) * .8) : 1) * (at === "party" ? 0.85 : at === "rest" ? 0.6 : 1);
+    let gross = (tax + jobs + shops + tour) * (1 + 0.5 * cov.special) * (1 + 0.01 * S.conq.length) * (S.hol > 0 ? 0.5 : 1) * (law("lowtax") ? 0.9 : 1) * (law("hightax") ? 1.2 : 1) * (h >= 90 && hunger < 5 ? 1.05 : 1) * (S.gov === "monarchy" ? 1.05 : 1) * (1 + ag.share) * (S.pen > 0 ? 0.9 : 1) * (S.war && S.war.mil ? 1 - Math.min(.5, S.war.mil / Math.max(1, S.pop) * .8) : 1) * (at === "party" ? 0.85 : at === "rest" ? 0.6 : 1);
     const spend = gross * 0.02 * (S.bud.safety + S.bud.health + S.bud.edu) / 100;
     const net = gross - upkeepBase - spend;
     S.money = Math.max(0, S.money + net * dt);
@@ -369,56 +377,94 @@
     if (!S.won && S.pop >= MAXPOP - 1) { S.won = true; banner("100 BILLION PEOPLE! Your city is the biggest ever!", 8000); say("You reached the maximum of 100 billion people!"); }
   }
 
-  // ---------- war ----------
-  const RIV = ["Redrock", "Ironport", "Stormvale", "Blackfen", "Goldmere", "Ashgate", "Frostholm", "Dunemark", "Thornwick", "Skyreach", "Stonehelm", "Embercliff", "Wolfden", "Shadowmoor", "Sunspire", "Bonehill", "Crowhaven", "Steelgard", "Nightfall", "Dragon Rest"];
-  const WARPOP = 1000;
-  const strength = n => Math.round(10 * Math.pow(3.3, n));
+  // ---------- war: 300 territories, 4 levels ----------
+  const TIERS = [
+    { n: "Easy", lo: 100, hi: 250, cnt: 90, col: "#5fd4a0", loot: 1 },
+    { n: "Medium", lo: 250, hi: 500, cnt: 90, col: "#ffd54f", loot: 2 },
+    { n: "Hard", lo: 500, hi: 1000, cnt: 70, col: "#ff9a4a", loot: 4 },
+    { n: "Extreme", lo: 1000, hi: 5000, cnt: 50, col: "#ff5a5a", loot: 8 }
+  ];
+  const TA = "Red|Iron|Storm|Black|Gold|Ash|Frost|Dune|Thorn|Sky|Stone|Ember|Wolf|Shadow|Sun|Bone|Crow|Steel|Night|Dragon|Moss|Salt|Hollow|Silver|Copper".split("|"), TN = "rock|port|vale|fen|mere|gate|holm|mark|wick|reach|helm|cliff|den|moor|spire|hill|haven|gard|fall|rest".split("|");
+  const TERR = []; TIERS.forEach((t, ti) => { for (let k = 0; k < t.cnt; k++) { const i = TERR.length, nm = (i * 37 + 11) % 500; TERR.push({ i, tier: ti, k, name: TA[nm % 25] + TN[Math.floor(nm / 25)], n: Math.round(t.lo + (t.hi - t.lo) * k / (t.cnt - 1)), tank: ti === 2 ? 2 : ti === 3 ? 4 : 0, heli: ti === 3 ? 3 : 0, boss: i === 299 ? "WARLORD" : "" }); } });
+  const WARPOP = 1000, TANKP = 30, HELIP = 90, TANKC = 6, HELIC = 15;
+  const CBH = [null, { cost: 1e6, pow: 1500, n: "Crime Bot" }, { cost: 2e6, pow: 4000, n: "Crime Bot and his team" }];
   const solCap = () => Math.min(S.pop * 0.5, 10 + (sup.military || 0));
   const solCost = () => Math.round((15 + levelOf(S.peak) * 10) * (law("pay") ? 0.7 : 1));
   const armyMult = () => (1 + Math.min(1, (sup.safety || 0) / Math.max(1, S.pop * 0.5))) * (law("army") ? 1.25 : 1) * (S.gov === "dictatorship" ? 1.25 : 1) * (activeHol() && activeHol().type === "army" ? 1.4 : 1);
-  function trainN() { const room = Math.max(0, Math.floor(solCap() - S.sol - S.away)), c = solCost(), aff = Math.floor(S.money / c); return Math.max(0, Math.min(room, aff, (S.tq || "10") === "max" ? 1e12 : +(S.tq || 10))); }
-  function train() { const n = trainN(); if (n < 1) return; S.money -= n * solCost(); S.sol += n; save(); }
+  const UN = { s: { c: () => solCost(), sz: 1 }, t: { c: () => solCost() * 20, sz: TANKC }, h: { c: () => solCost() * 55, sz: HELIC } };
+  const capUsed = () => S.sol + S.away + TANKC * ((S.tank || 0) + (S.war ? S.war.tank || 0 : 0)) + HELIC * ((S.heli || 0) + (S.war ? S.war.heli || 0 : 0));
+  const rawPow = () => S.sol + (S.tank || 0) * TANKP + (S.heli || 0) * HELIP;
+  function trainN(k) { const u = UN[k], room = Math.max(0, Math.floor((solCap() - capUsed()) / u.sz)), aff = Math.floor(S.money / u.c()), q = (S.tq || "10") === "max" ? 1e12 : +(S.tq || 10); return Math.max(0, Math.min(room, aff, q)); }
+  function train(k) { k = k || "s"; const n = trainN(k); if (n < 1) return; S.money -= n * UN[k].c(); if (k === "s") S.sol += n; else if (k === "t") S.tank = (S.tank || 0) + n; else S.heli = (S.heli || 0) + n; save(); }
   const militiaN = () => Math.floor(S.pop * (S.cp == null ? 10 : S.cp) / 100);
-  function attack(i) { const m = militiaN(); if (S.war || (S.sol < 1 && m < 1) || S.conq.indexOf(i) >= 0) return; S.war = { i, t: 0, dur: 20, sent: S.sol, mil: m }; S.away = S.sol; S.sol = 0; say("Your army marches on " + RIV[i] + (m ? " with " + fmt(m) + " citizens fighting too!" : "!")); }
+  const clampN = (x, a, b) => Math.max(a, Math.min(b, x));
+  function battleCfg(w, result) { const t = TERR[w.i]; return { name: t.name, tier: t.tier, win: w.win, dur: w.dur, endYou: w.win ? w.surv : 0, endFoe: w.win ? 0 : clampN(1 - w.pow / w.str, .1, .9), you: { sol: w.sent, tank: w.tank || 0, heli: w.heli || 0, bot: w.cb || 0, mil: w.mil || 0 }, foe: { n: t.n, tank: t.tank, heli: t.heli, boss: t.boss }, getT: () => (S.war ? S.war.t : null), skip: () => { if (S.war) S.war.t = S.war.dur; }, result }; }
+  function watch() { if (S.war && window.CBBattle) CBBattle.start(battleCfg(S.war)); }
+  function attack(i) {
+    const m = militiaN(), t = TERR[i], cb = CBH[S.cb || 0];
+    if (S.war || S.conq.indexOf(i) >= 0 || !t) return;
+    if (S.sol + (S.tank || 0) + (S.heli || 0) < 1 && m < 1 && !cb) return;
+    if (cb && S.money < cb.cost) { say("You need " + fmt(cb.cost) + " to call " + cb.n + "."); return; }
+    if (cb) { S.money -= cb.cost; say(cb.n + " answers your call!"); }
+    const pow = (rawPow() + m * 0.3 + (cb ? cb.pow : 0)) * armyMult() * (0.8 + Math.random() * 0.4), str = t.n, win = pow >= str;
+    S.war = { i, t: 0, dur: 24, sent: S.sol, tank: S.tank || 0, heli: S.heli || 0, cb: S.cb || 0, mil: m, win, pow, str, surv: win ? 1 - Math.min(0.25, 0.2 * str / pow) : 0.3 };
+    S.away = S.sol; S.sol = 0; S.tank = 0; S.heli = 0;
+    say("Your army marches on " + t.name + " (" + TIERS[t.tier].n + ")" + (m ? " with " + fmt(m) + " citizens fighting too!" : "!")); watch();
+  }
   function resolveWar() {
-    const w = S.war, str = strength(w.i), pow = (w.sent + (w.mil || 0) * 0.3) * armyMult() * (0.8 + Math.random() * 0.4), mil = w.mil || 0; S.war = null; S.away = 0;
-    if (mil) { const lost = Math.floor(mil * (pow >= str ? 0.08 : 0.35)); S.pop = Math.max(0, S.pop - lost); say(fmt(lost) + " citizens did not come home from the fight."); }
-    if (pow >= str) { S.sol = Math.floor(w.sent * (1 - Math.min(0.25, 0.2 * str / pow))); S.conq.push(w.i); const loot = Math.max(100, (calc.gross || 0) * 60); S.money += loot; banner("VICTORY! You took " + RIV[w.i] + " and " + fmt(loot) + " loot. +5% income.", 4500); say("You conquered " + RIV[w.i] + "! Loot " + fmt(loot) + "."); if (S.conq.length === RIV.length) { banner("You rule every city! You win the war!", 7000); } }
-    else { S.sol = Math.floor(w.sent * 0.3); banner("DEFEAT at " + RIV[w.i] + ". Train more soldiers and build safety buildings.", 4500); say("Your army lost the fight at " + RIV[w.i] + "."); }
+    const w = S.war, t = TERR[w.i], mil = w.mil || 0; if (w.win == null) { w.pow = (w.sent + (w.mil || 0) * 0.3) * armyMult(); w.str = t.n; w.win = w.pow >= w.str; w.surv = w.win ? 0.85 : 0.3; w.tank = w.tank || 0; w.heli = w.heli || 0; }
+    S.war = null; S.away = 0; let text;
+    if (mil) { const lost = Math.floor(mil * (w.win ? 0.08 : 0.35)); S.pop = Math.max(0, S.pop - lost); say(fmt(lost) + " citizens did not come home from the fight."); }
+    if (w.win) { S.sol = Math.floor(w.sent * w.surv); S.tank = Math.floor(w.tank * w.surv); S.heli = Math.floor(w.heli * w.surv); S.conq.push(w.i); const loot = Math.max(100, (calc.gross || 0) * 60 * TIERS[t.tier].loot); S.money += loot; text = "You took " + t.name + " and " + fmt(loot) + " loot. +1% income."; banner("VICTORY! " + text, 4500); say("You conquered " + t.name + "! Loot " + fmt(loot) + "."); if (S.conq.length === TERR.length) { banner("You rule all 300 territories! You win the war!", 7000); } }
+    else { S.sol = Math.floor(w.sent * 0.3); S.tank = Math.floor(w.tank * 0.3); S.heli = Math.floor(w.heli * 0.2); text = "Train more soldiers, tanks and helicopters, or call Crime Bot."; banner("DEFEAT at " + t.name + ". " + text, 4500); say("Your army lost the fight at " + t.name + "."); }
+    if (window.CBBattle) CBBattle.finish({ win: w.win, text });
   }
   function raid() {
     if (law("peace")) return;
-    const pool = []; for (let i = 0; i < RIV.length && i <= S.conq.length + 3; i++) if (S.conq.indexOf(i) < 0) pool.push(i); if (!pool.length) return;
-    const r = pool[Math.floor(Math.random() * pool.length)], pow = strength(r) * 0.5, def = S.sol * armyMult() + (sup.safety || 0) * 0.02;
-    if (def >= pow) { S.sol = Math.floor(S.sol * 0.97); banner("Raiders from " + RIV[r] + " were beaten back!", 3500); say("Your soldiers beat the " + RIV[r] + " raiders."); }
-    else { const lost = S.money * (law("streets") ? 0.07 : 0.2); S.money -= lost; S.pop *= law("streets") ? 0.99 : 0.97; banner("Raiders from " + RIV[r] + " attacked! You lost " + fmt(lost) + " money.", 4500); say(RIV[r] + " raiders hit your city and stole " + fmt(lost) + ". Train soldiers or build safety buildings."); }
+    const pool = []; for (let i = 0; i < TERR.length && pool.length < 4; i++) if (S.conq.indexOf(i) < 0) pool.push(i); if (!pool.length) return;
+    const r = pool[Math.floor(Math.random() * pool.length)], nm = TERR[r].name, pow = TERR[r].n * 0.5, def = rawPow() * armyMult() + (sup.safety || 0) * 0.02;
+    if (def >= pow) { S.sol = Math.floor(S.sol * 0.97); banner("Raiders from " + nm + " were beaten back!", 3500); say("Your soldiers beat the " + nm + " raiders."); }
+    else { const lost = S.money * (law("streets") ? 0.07 : 0.2); S.money -= lost; S.pop *= law("streets") ? 0.99 : 0.97; banner("Raiders from " + nm + " attacked! You lost " + fmt(lost) + " money.", 4500); say(nm + " raiders hit your city and stole " + fmt(lost) + ". Train soldiers or build safety buildings."); }
   }
-  let wrows = [];
+  let wrows = [], wtier = -1;
+  function listTier(ti) {
+    wtier = ti; const lst = $("w-list"); lst.innerHTML = ""; wrows = [];
+    TERR.filter(t => t.tier === ti).forEach(t => { const row = document.createElement("div"); row.className = "row"; row.innerHTML = '<div class="nm">' + icon("army", TIERS[ti].col, 18) + "<span>" + t.name + '</span></div><div class="btns"><button>Attack</button></div><div class="note"></div>'; const b = row.querySelector("button"); b.onclick = () => attack(t.i); lst.appendChild(row); wrows.push({ t, row, b, info: row.querySelector(".note") }); });
+    document.querySelectorAll("#w-tabs button").forEach((x, k) => { x.className = k === ti ? "on" : ""; });
+  }
   function buildWar() {
-    const el = $("war"); el.innerHTML = '<p id="w-lock" class="note"></p><div id="w-main"><p id="w-info" style="display:flex;gap:6px;align-items:center;margin:0 0 6px"></p><div style="margin-bottom:6px"><label class="note">Citizens who fight: <b id="w-cv"></b> <input id="w-cs" type="range" min="0" max="50" step="1" style="vertical-align:middle;width:150px"></label><div class="note" id="w-cn"></div></div><div id="w-q" style="display:flex;gap:5px;align-items:center;margin-bottom:6px"><span class="note">Train at once:</span></div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button id="w-train" class="go">Train</button><span class="note" id="w-cost"></span></div><div class="meter" id="w-barw" style="width:100%;margin:8px 0;display:none"><i id="w-bar" style="background:#ff7a6a"></i></div><div id="w-list" style="display:flex;flex-direction:column;gap:4px;max-height:300px;overflow:auto"></div></div>';
-    $("w-cs").value = S.cp == null ? 10 : S.cp; $("w-cs").oninput = () => { S.cp = +$("w-cs").value; }; $("w-train").onclick = train; (function q() { const b = $("w-q"); b.querySelectorAll("button").forEach(x => x.remove()); ["1", "10", "100", "max"].forEach(v => { const k = document.createElement("button"); k.textContent = v === "max" ? "Max" : "x" + v; k.className = (S.tq || "10") === v ? "on" : ""; k.onclick = () => { S.tq = v; q(); }; b.appendChild(k); }); })(); const lst = $("w-list"); wrows = [];
-    RIV.forEach((nm, i) => { const row = document.createElement("div"); row.className = "row"; row.innerHTML = '<div class="nm">' + icon("army", "#ff7a6a", 18) + "<span>" + nm + '</span></div><div class="btns"><button>Attack</button></div><div class="note"></div>'; const b = row.querySelector("button"); b.onclick = () => attack(i); lst.appendChild(row); wrows.push({ row, b, info: row.querySelector(".note") }); });
+    const el = $("war"); el.innerHTML = '<p id="w-lock" class="note"></p><div id="w-main"><p id="w-info" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 6px"></p><div style="margin-bottom:6px"><label class="note">Citizens who fight: <b id="w-cv"></b> <input id="w-cs" type="range" min="0" max="50" step="1" style="vertical-align:middle;width:150px"></label><div class="note" id="w-cn"></div></div><div id="w-q" style="display:flex;gap:5px;align-items:center;margin-bottom:6px"><span class="note">Train at once:</span></div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button id="w-train" class="go">Train</button><button id="w-traint" class="go">Tanks</button><button id="w-trainh" class="go">Helicopters</button></div><p class="note" id="w-cost" style="margin:4px 0"></p><div id="w-cb" style="margin:6px 0;padding:6px;border:2px solid #3a6a94;border-radius:9px"><b>Call Crime Bot to help (next attack)</b><div id="w-cbo" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px"></div></div><div class="meter" id="w-barw" style="width:100%;margin:8px 0;display:none"><i id="w-bar" style="background:#ff7a6a"></i></div><p><button id="w-watch" style="display:none" class="go">Watch the battle</button></p><div id="w-tabs" style="display:flex;gap:5px;flex-wrap:wrap;margin:6px 0"></div><div id="w-list" style="display:flex;flex-direction:column;gap:4px;max-height:340px;overflow:auto"></div></div>';
+    $("w-cs").value = S.cp == null ? 10 : S.cp; $("w-cs").oninput = () => { S.cp = +$("w-cs").value; }; $("w-train").onclick = () => train("s"); $("w-traint").onclick = () => train("t"); $("w-trainh").onclick = () => train("h"); $("w-watch").onclick = watch;
+    (function q() { const b = $("w-q"); b.querySelectorAll("button").forEach(x => x.remove()); ["1", "10", "100", "max"].forEach(v => { const k = document.createElement("button"); k.textContent = v === "max" ? "Max" : "x" + v; k.className = (S.tq || "10") === v ? "on" : ""; k.onclick = () => { S.tq = v; q(); }; b.appendChild(k); }); })();
+    [["0", "No help"], ["1", "Crime Bot (" + fmt(CBH[1].cost) + ")"], ["2", "Crime Bot + whole team (" + fmt(CBH[2].cost) + ")"]].forEach(o => { const lb = document.createElement("label"); lb.className = "note"; lb.innerHTML = '<input type="radio" name="cbh" value="' + o[0] + '"' + ((S.cb || 0) === +o[0] ? " checked" : "") + "> " + o[1]; lb.querySelector("input").onchange = () => { S.cb = +o[0]; }; $("w-cbo").appendChild(lb); });
+    TIERS.forEach((t, ti) => { const k = document.createElement("button"); k.onclick = () => listTier(ti); k.style.borderColor = t.col; $("w-tabs").appendChild(k); });
+    let first = 0; while (first < 3 && TERR.filter(t => t.tier === first).every(t => S.conq.indexOf(t.i) >= 0)) first++; listTier(first);
   }
   function updateWar() {
     const locked = S.peak < WARPOP; $("w-lock").style.display = locked ? "block" : "none"; $("w-main").style.display = locked ? "none" : "block";
     if (locked) { $("w-lock").innerHTML = icon("army", "#9bb6cf", 20) + " War unlocks when your city reaches <b>" + fmt(WARPOP) + " people</b> (level " + levelOf(WARPOP) + "). Right now: " + fmt(S.pop) + ". Grow your city first!"; return; }
-    $("w-info").innerHTML = icon("army", "#ff7a6a", 20) + "<b>Soldiers " + fmt(S.sol) + "</b>" + (S.away ? " (" + fmt(S.away) + " away)" : "") + '<span class="note"> of ' + fmt(Math.floor(solCap())) + ' you can hold (build Military buildings for more) - power x' + armyMult().toFixed(2) + ", cities taken " + S.conq.length + "/" + RIV.length + "</span>";
-    $("w-cv").textContent = (S.cp == null ? 10 : S.cp) + "%"; $("w-cn").textContent = fmt(militiaN()) + " people would join. Each is weaker than a soldier (30%) and some will not come home. While they fight, your income drops."; const n = trainN(); $("w-train").disabled = n < 1; $("w-train").textContent = "Train " + (n > 0 ? fmt(n) : ""); $("w-cost").textContent = "Each soldier costs " + fmt(solCost()) + ". Max " + fmt(S.pop * 0.2) + " soldiers.";
-    $("w-barw").style.display = S.war ? "block" : "none"; if (S.war) $("w-bar").style.width = Math.min(100, S.war.t / S.war.dur * 100) + "%";
-    const pw = (S.sol + militiaN() * 0.3) * armyMult();
-    wrows.forEach((r, i) => { const done = S.conq.indexOf(i) >= 0, st = strength(i); r.info.textContent = done ? "Conquered - gives +5% income" : "Enemy strength " + fmt(st) + (pw >= st ? " - you look stronger" : ""); r.b.disabled = done || !!S.war || (S.sol < 1 && militiaN() < 1); r.b.textContent = done ? "Won" : "Attack"; r.row.style.opacity = done ? .55 : 1; });
+    const aw = S.war;
+    $("w-info").innerHTML = icon("army", "#ff7a6a", 20) + "<b>Soldiers " + fmt(S.sol) + "</b>" + (S.away ? " (" + fmt(S.away) + " away)" : "") + " <b>Tanks " + fmt(S.tank || 0) + "</b> <b>Helis " + fmt(S.heli || 0) + '</b><span class="note"> Room used ' + fmt(capUsed()) + " of " + fmt(Math.floor(solCap())) + " (build Military buildings for more). Power x" + armyMult().toFixed(2) + ". Territories taken " + S.conq.length + " of " + TERR.length + "</span>";
+    $("w-cv").textContent = (S.cp == null ? 10 : S.cp) + "%"; $("w-cn").textContent = fmt(militiaN()) + " people would join. Each is weaker than a soldier (30%) and some will not come home. While they fight, your income drops.";
+    const ns = trainN("s"), nt = trainN("t"), nh = trainN("h"); $("w-train").disabled = ns < 1; $("w-train").textContent = "Soldiers " + (ns > 0 ? fmt(ns) : ""); $("w-traint").disabled = nt < 1; $("w-traint").textContent = "Tanks " + (nt > 0 ? fmt(nt) : ""); $("w-trainh").disabled = nh < 1; $("w-trainh").textContent = "Helicopters " + (nh > 0 ? fmt(nh) : "");
+    $("w-cost").textContent = "Soldier " + fmt(UN.s.c()) + " (power 1, room 1). Tank " + fmt(UN.t.c()) + " (power " + TANKP + ", room " + TANKC + "). Helicopter " + fmt(UN.h.c()) + " (power " + HELIP + ", room " + HELIC + ").";
+    document.querySelectorAll("#w-cbo input").forEach(x => { const c = CBH[+x.value]; x.disabled = !!c && S.money < c.cost; x.checked = (S.cb || 0) === +x.value; });
+    $("w-barw").style.display = aw ? "block" : "none"; $("w-watch").style.display = aw ? "inline-block" : "none"; if (aw) $("w-bar").style.width = Math.min(100, aw.t / aw.dur * 100) + "%";
+    const cb = CBH[S.cb || 0], pw = (rawPow() + militiaN() * 0.3 + (cb ? cb.pow : 0)) * armyMult();
+    document.querySelectorAll("#w-tabs button").forEach((x, ti) => { x.textContent = TIERS[ti].n + " " + TERR.filter(t => t.tier === ti && S.conq.indexOf(t.i) >= 0).length + "/" + TIERS[ti].cnt; });
+    wrows.forEach(r => { const t = r.t, done = S.conq.indexOf(t.i) >= 0; r.info.textContent = done ? "Conquered - gives +1% income" : "Enemy: " + fmt(t.n) + " soldiers" + (t.tank ? ", " + t.tank + " tanks" : "") + (t.heli ? ", " + t.heli + " helis" : "") + (t.boss ? ", the " + t.boss + "!" : "") + (pw >= t.n ? " - you look stronger" : ""); r.b.disabled = done || !!S.war || (S.sol + (S.tank || 0) + (S.heli || 0) < 1 && militiaN() < 1 && !cb) || (!!cb && S.money < cb.cost); r.b.textContent = done ? "Won" : "Attack"; r.row.style.opacity = done ? .55 : 1; });
   }
   // ---------- 3D view (see view.js) ----------
   const cv = $("city"); let sel = -1;
   function drawAll() { if (window.CBView) CBView.refresh(); }
-  function tipFor(s) { if (s < 0) return ""; const id = S.slots[s]; if (!S.own[s]) return "Land owned by <b>" + ownerOf(s) + "</b>. Price " + fmt(landPrice()) + (adjacent(s) ? "." : ". Buy the plots next to your land first."); if (id < 0) return "Your empty plot " + (s + 1) + " of " + SLOTS + "."; const it = ITEMS[id], c = CATS[it.ci]; return "<b>" + it.name + "</b> - " + c.say + " " + fmt(it.v) + " " + (c.unit || "people") + ". Cost " + fmt(costOf(it)) + "."; }
+  function tipFor(s) { if (s < 0) return ""; const id = S.slots[s]; if (!S.own[s]) return "Land owned by <b>" + ownerOf(s) + "</b>. Price " + fmt(landPrice()) + (adjacent(s) ? "." : ". Buy the plots next to your land first."); if (id < 0) return "Your empty plot."; const it = ITEMS[id], c = CATS[it.ci]; return "<b>" + it.name + "</b> - " + c.say + " " + fmt(it.v) + " " + (c.unit || "people") + ". Cost " + fmt(costOf(it)) + "."; }
   function onHover(s) { if (sel < 0) $("tip").innerHTML = tipFor(s) || "Click a building to look at it. Drag to move the view, scroll to zoom."; }
   function onPick(s) { sel = s === sel ? -1 : s; if (window.CBView) CBView.setSel(sel); const t = $("tip"); t.innerHTML = tipFor(sel) || "Click a building to look at it."; if (sel >= 0 && !S.own[sel] && adjacent(sel)) { t.insertAdjacentHTML("beforeend", ' <button id="buyplot" class="go">Buy this land (' + fmt(landPrice()) + ")</button>"); $("buyplot").onclick = () => { if (buyPlot(sel)) { say("You bought a plot from " + ownerOf(sel) + "."); save(); t.innerHTML = tipFor(sel); updateList(); } else t.textContent = "You do not have enough money."; }; } if (sel >= 0 && S.slots[sel] >= 0) { t.insertAdjacentHTML("beforeend", ' <button id="selsell">Sell this one (get half back)</button>'); $("selsell").onclick = () => { const id = S.slots[sel]; S.money += ITEMS[id].cost * 0.5; S.slots[sel] = -1; dirty = true; recalc(); sel = -1; CBView.setSel(-1); save(); updateList(); t.textContent = "Sold."; }; } }
   function buildLand() {
     const el = $("land"); el.innerHTML = '<span class="note" id="ld-i"></span> <button id="ld1">Buy 1</button><button id="ld10">Buy 10</button><button id="ld100">Buy 100</button>';
     [["ld1", 1], ["ld10", 10], ["ld100", 100]].forEach(a => { $(a[0]).onclick = () => { if (!buyNext(a[1])) say("Not enough money, or no more land next to yours."); updateList(); }; });
   }
-  function updateLand() { const o = ownedN(), el = $("ld-i"); if (!el) return; el.innerHTML = "Land: <b>" + o + " / " + SLOTS + "</b> squares. Next plot costs <b>" + fmt(landPrice()) + "</b>"; ["ld1", "ld10", "ld100"].forEach(k => { $(k).disabled = o >= SLOTS || S.money < landPrice(); }); }
+  function updateLand() { const o = ownedN(), el = $("ld-i"); if (!el) return; el.innerHTML = "Land: <b>" + fmt(o) + "</b> squares - the land never ends! Each plot costs <b>" + fmt(landPrice()) + "</b>"; ["ld1", "ld10", "ld100"].forEach(k => { $(k).disabled = S.money < landPrice(); }); }
   // ---------- panel ----------
   let rows = [];
   function renderCats() { const box = $("cats"); box.innerHTML = ""; CATS.forEach((c, i) => { const b = document.createElement("button"); b.innerHTML = icon(c.k, c.col, 16) + c.n; b.className = i === S.cat ? "on" : ""; b.onclick = () => { S.cat = i; renderCats(); renderList(); }; box.appendChild(b); }); }
@@ -460,7 +506,7 @@
     $("t-m").textContent = fmt(S.money); $("t-i").textContent = ((calc.net || 0) >= 0 ? "+" : "-") + fmt(Math.abs(calc.net || 0)) + "/sec";
     $("t-p").textContent = fmt(S.pop) + " / " + fmt(Math.min(MAXPOP, sup.housing || 0)) + " (max 100B)";
     $("t-h").style.width = h + "%"; $("t-hv").textContent = Math.round(h) + "%"; $("t-g").style.width = g + "%"; $("t-gv").textContent = Math.round(g) + "%";
-    $("t-s").textContent = used() + " built, " + ownedN() + " owned / " + SLOTS;
+    $("t-s").textContent = used() + " built, " + fmt(ownedN()) + " owned (endless land)";
   }
   function buildActions() {
     $("actions").innerHTML = '<button id="work" class="go">Collect taxes now</button><button id="hol">Holiday (vacation time)</button>';
@@ -470,9 +516,9 @@
   function actionsUpdate() { const b = $("hol"); if (!b) return; b.disabled = S.hol > 0 || S.cool > 0 || S.pop < 1; b.textContent = S.hol > 0 ? "On holiday " + Math.ceil(S.hol) + "s" : S.cool > 0 ? "Holiday ready in " + Math.ceil(S.cool) + "s" : "Holiday (vacation time)"; $("hint").textContent = "Homes make room for people. Food, water and power keep them alive and happy. Fun, health, safety, nature and vacation spots make them happier. Happy people pay more taxes. Reach 100 billion people!"; }
 
   // ---------- start ----------
-  load(); recalc(); buildActions(); renderCats(); renderQty(); renderList(); buildNeeds(); buildWar(); buildGov(); buildLaws(); CBView.init({ cv, COLS, ROWS, CATS, ITEMS, S: () => S, calc: () => calc, cov: () => cov, hol: () => { const h = activeHol(); return h ? h.n : S.hol > 0 ? "Holiday" : ""; }, onHover, onPick }); buildLand(); buildHols(); buildBiz(); buildTv(); buildIdeas(); buildSfx(); step(0); topbar();
+  load(); growWorld(); recalc(); buildActions(); renderCats(); renderQty(); renderList(); buildNeeds(); buildWar(); buildGov(); buildLaws(); CBView.init({ cv, COLS, ROWS,  CATS, ITEMS, S: () => S, calc: () => calc, cov: () => cov, hol: () => { const h = activeHol(); return h ? h.n : S.hol > 0 ? "Holiday" : ""; }, onHover, onPick }); buildLand(); buildHols(); buildBiz(); buildTv(); buildIdeas(); buildSfx(); step(0); topbar();
   let last = performance.now(), tick = 0;
   setInterval(() => { const n = performance.now(), dt = Math.min(.25, (n - last) / 1000); last = n; step(dt); tick++; if (tick % 4 === 0) { topbar(); updateNeeds(); actionsUpdate(); updateList(); updateWar(); updateGov(); updateLaws(); updateLand(); updateHols(); updateBiz(); updateTv(); } if (tick % 10 === 0 && sel < 0) drawAll(); if (n - lastSave > 5000) { lastSave = n; save(); } }, 100);
   window.addEventListener("beforeunload", save);
-  window.CB = { enact, isGood, train, attack, raid, resolveWar, strength, get S() { return S; }, ITEMS, CATS, step, build, sell, recalc, fmt, get calc() { return calc; }, cov, sup, setSave: save };
+  window.CB = { enact, isGood, train, attack, raid, resolveWar, TERR, TIERS, get S() { return S; }, ITEMS, CATS, step, build, sell, recalc, fmt, get calc() { return calc; }, cov, sup, setSave: save };
 })();

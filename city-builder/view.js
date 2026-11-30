@@ -1,10 +1,12 @@
 // City Builder - 3D city view (own isometric 3D renderer, no libraries)
 (function () {
   "use strict";
-  const COLS = 40, ROWS = 25, BLK = 5, GAP = 0.7, TW = 64, TH = 32;
+  let COLS = 40, ROWS = 25; const BLK = 5, GAP = 0.7, TW = 64, TH = 32;
   const wx = g => g + Math.floor(g / BLK) * GAP + GAP;
-  const WW = COLS + (COLS / BLK) * GAP + GAP, WH = ROWS + (ROWS / BLK) * GAP + GAP;
-  const XC = [], YC = []; for (let k = 0; k <= COLS / BLK; k++) XC.push(k * (BLK + GAP) + GAP / 2); for (let k = 0; k <= ROWS / BLK; k++) YC.push(k * (BLK + GAP) + GAP / 2);
+  let WW = 0, WH = 0; const XC = [], YC = [];
+  function calcGrid(c, r) { COLS = c; ROWS = r; WW = COLS + (COLS / BLK) * GAP + GAP; WH = ROWS + (ROWS / BLK) * GAP + GAP; XC.length = 0; YC.length = 0; for (let k = 0; k <= COLS / BLK; k++) XC.push(k * (BLK + GAP) + GAP / 2); for (let k = 0; k <= ROWS / BLK; k++) YC.push(k * (BLK + GAP) + GAP / 2); }
+  calcGrid(40, 25);
+  function setGrid(c, r) { calcGrid(c, r); PEOPLE.length = 0; CARS.length = 0; needFit = true; }
   let A, cv, c, W = 600, H = 400, dpr = 1, rot = 0, zoom = 0.3, ox = 0, oy = 0, panX = 0, panY = 0, sel = -1, hov = -1, fitZ = 0.3, needFit = true, L = 1, night = 0, T = 0, hits = [];
   const hash = n => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return (n >>> 0); };
   const rgbCache = {}; function rgb(h) { let v = rgbCache[h]; if (!v) { const n = parseInt(h.slice(1), 16); v = rgbCache[h] = [n >> 16, (n >> 8) & 255, n & 255]; } return v; }
@@ -180,7 +182,7 @@
 
   // ----- frame -----
   let talkT = 0, lastT = 0, last = 0, bubbles = [];
-  function ownBox() { const S = A.S(); let x0 = 99, x1 = -1, y0 = 99, y1 = -1; for (let s = 0; s < ROWS * COLS; s++) if (S.own[s]) { const x = s % COLS, y = Math.floor(s / COLS); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return x1 < 0 ? [0, 0, 5, 5] : [x0, y0, x1 + 1, y1 + 1]; }
+  function ownBox() { const S = A.S(); let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (let s = 0; s < ROWS * COLS; s++) if (S.own[s]) { const x = s % COLS, y = Math.floor(s / COLS); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return x1 < 0 ? [0, 0, 5, 5] : [x0, y0, x1 + 1, y1 + 1]; }
   function recenter() { if (mode === "all") { panX = 0; panY = 0; return; } const b = ownBox(), cxw = (wx(b[0]) + wx(b[2] - 1) + 1) / 2, cyw = (wy(b[1]) + wy(b[3] - 1) + 1) / 2, r = R(cxw, cyw); panX = -(r[0] - r[1]) * TW / 2 * zoom; panY = H * .5 - (r[0] + r[1]) * TH / 2 * zoom - H * .52 - 40 * zoom; }
   let mode = "own";
   function fitView() { const z1 = W / ((WW + WH) * TW / 2) * .96, z2 = H / ((WW + WH) * TH / 2 + 220) * .96; fitZ = Math.min(z1, z2); if (mode === "all") zoom = fitZ; else { const b = ownBox(), span = Math.max(b[2] - b[0], b[3] - b[1]) + 6; zoom = clamp(Math.min(W, H * 1.9) / (span * TW * .72), fitZ, 1.4); } recenter(); needFit = false; }
@@ -200,7 +202,7 @@
     talkT -= dt; if (talkT <= 0 && PEOPLE.length) { talkT = 2 + Math.random() * 2; const p = pick(PEOPLE); if (!p.sayT) { p.say = say(p); p.sayT = 3.4; } }
     // collect drawables
     const list = [];
-    for (let s = 0; s < ROWS * COLS; s++) { const gx = s % COLS, gy = Math.floor(s / COLS), a = R(wx(gx) + .5, wy(gy) + .5); list.push({ d: a[0] + a[1], k: 0, s, gx, gy }); }
+    for (let s = 0; s < ROWS * COLS; s++) { const gx = s % COLS, gy = Math.floor(s / COLS), a = R(wx(gx) + .5, wy(gy) + .5), sx = ox + (a[0] - a[1]) * TW / 2 * zoom, sy = oy + (a[0] + a[1]) * TH / 2 * zoom; if (sx < -140 * zoom - 80 || sx > W + 140 * zoom + 80 || sy < -320 * zoom - 80 || sy > H + 140 * zoom + 80) continue; list.push({ d: a[0] + a[1], k: 0, s, gx, gy }); }
     PEOPLE.forEach(p => { const q = pos(p, .2), a = R(q[0], q[1]); list.push({ d: a[0] + a[1] + .12, k: 1, o: p }); });
     CARS.forEach(o => { const q = pos(o, .14), a = R(q[0], q[1]); list.push({ d: a[0] + a[1] + .1, k: 2, o }); });
     list.sort((p, q) => p.d - q.d);
@@ -228,7 +230,7 @@
 
   // ----- controls -----
   function init(api) {
-    A = api; cv = api.cv; cv.style.touchAction = "none"; requestAnimationFrame(frame);
+    A = api; if (api.COLS) setGrid(api.COLS, api.ROWS); cv = api.cv; cv.style.touchAction = "none"; requestAnimationFrame(frame);
     let drag = null, moved = 0;
     cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, px: panX, py: panY }; moved = 0; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener("pointermove", e => { const r = cv.getBoundingClientRect(); if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved = Math.max(moved, Math.abs(dx) + Math.abs(dy)); if (moved > 5) { panX = drag.px + dx; panY = drag.py + dy; } } else { const s = pickAt(e.clientX - r.left, e.clientY - r.top); if (s !== hov) { hov = s; A.onHover(s); } } });
@@ -239,5 +241,5 @@
   }
   function rotate(d) { rot = (rot + d + 4) % 4; recenter(); }
   function zoomBy(f, e) { const z = clamp(zoom * f, fitZ * .7, 3); { const r = cv.getBoundingClientRect(), mx = (e ? e.clientX - r.left : W / 2) - ox, my = (e ? e.clientY - r.top : H / 2) - oy, k = z / zoom; panX -= mx * (k - 1); panY -= my * (k - 1); } zoom = z; }
-  window.CBView = { init, refresh() {}, setSel(s) { sel = s; }, rotate, get zoom() { return zoom; } };
+  window.CBView = { init, setGrid, refresh() {}, setSel(s) { sel = s; }, rotate, get zoom() { return zoom; } };
 })();
