@@ -50,6 +50,8 @@ h2 { margin: 0 0 8px; font-size: 14px; color: var(--acc); letter-spacing: 1px; }
     <div class="card"><h2>LAWS</h2><div id="laws"></div></div>
     <div class="card"><h2>WAR</h2><div id="war"></div></div>
     <div class="card"><h2>SOUND LIBRARY</h2><div id="sfxl"></div></div>
+    <div class="card"><h2>S.I.P. CLIPS (10,000,000 VIDEOS)</h2><div id="clipsbox"><p class="note">Short videos, daily trends and made-up creators. Everything is already made.</p><button id="clipsgo" class="go">Open S.I.P. Clips</button> <a class="note" href="clips/index.html" target="_blank" style="color:var(--acc2)">Full page</a></div></div>
+    <div class="card"><h2>GAME CENTER (5 GAMES)</h2><div id="gcbox"><p class="note">Five big games with best scores and break reminders.</p><button id="gcgo" class="go">Open Game Center</button> <a class="note" href="gamecenter/index.html" target="_blank" style="color:var(--acc2)">Full page</a></div></div>
     <div class="card"><h2>NEWS</h2><div id="log"></div></div>
   </div>
 </div>
@@ -60,5 +62,12 @@ h2 { margin: 0 0 8px; font-size: 14px; color: var(--acc); letter-spacing: 1px; }
 <script src="tv.js"></script>
 <script src="accounts.js?v=2"></script>
 <script src="game.js?v=3"></script>
+<script>
+["clips","gc"].forEach(function (k) {
+  var box = document.getElementById(k + "box"), orig = box.innerHTML, src = k === "gc" ? "gamecenter/index.html" : "clips/index.html";
+  function wire() { document.getElementById(k + "go").onclick = function () { box.innerHTML = '<iframe src="' + src + '" title="' + k + '" style="width:100%;height:' + (k === "gc" ? 700 : 780) + 'px;border:0;border-radius:12px;background:#000" allow="autoplay"></iframe><p><button id="' + k + 'x">Close</button></p>'; document.getElementById(k + "x").onclick = function () { box.innerHTML = orig; wire(); }; }; }
+  wire();
+});
+</script>
 </body>
 </html>

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S.I.P. Clips</title>
+<style>
+:root{--bg:#0b0b14;--panel:#16162a;--ink:#f3f3ff;--mut:#9a9ac0;--acc:#ff4d8d;--acc2:#5cd6ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.35 system-ui,sans-serif;min-height:100vh;display:flex;justify-content:center}
+button{font:inherit;color:var(--ink);background:#26264a;border:2px solid #3b3b70;border-radius:12px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc2)} button.on{background:var(--acc);border-color:var(--acc);font-weight:700}
+#app{width:100%;max-width:460px;height:100vh;max-height:900px;display:flex;flex-direction:column;position:relative}
+#top{display:flex;gap:6px;padding:8px;align-items:center;flex-wrap:wrap}
+#top .logo{font-weight:900;letter-spacing:1px;color:var(--acc);font-size:17px;margin-right:4px}
+#top button{padding:4px 10px;font-size:13px}
+#stage{position:relative;flex:1;min-height:0;margin:0 8px;border-radius:18px;overflow:hidden;background:#000;border:3px solid #2c2c55;touch-action:pan-y}
+canvas{width:100%;height:100%;display:block}
+#side{position:absolute;right:8px;bottom:110px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+#side button{background:#0b0b14cc;min-width:74px;font-size:13px}
+#info{position:absolute;left:0;right:90px;bottom:0;padding:10px 12px 12px;background:linear-gradient(transparent,#000d)}
+#info .cr{display:flex;align-items:center;gap:8px;font-weight:800}
+.av{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:14px}
+#cap{margin:4px 0;font-size:14px} #tags{color:var(--acc2);font-size:13px} #tags span{cursor:pointer;margin-right:6px}
+#nav{display:flex;gap:6px;padding:8px;justify-content:center;align-items:center}
+#sheet{position:absolute;inset:44px 8px 52px;background:var(--panel);border:3px solid #2c2c55;border-radius:18px;padding:12px;overflow:auto;display:none;z-index:5}
+.tr{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid #2c2c55;cursor:pointer}
+.bar{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc),var(--acc2));margin-top:4px}
+.cm{padding:6px 0;border-bottom:1px solid #2c2c55;font-size:14px} .cm b{color:var(--acc2)}
+input{font:inherit;padding:7px 10px;border-radius:10px;border:2px solid #3b3b70;background:#0f0f22;color:var(--ink);width:100%}
+.note{color:var(--mut);font-size:12.5px}
+#toast{position:absolute;top:50px;left:50%;transform:translateX(-50%);background:#000c;border:2px solid var(--acc);border-radius:12px;padding:8px 14px;display:none;z-index:9;text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><span class="logo">S.I.P. CLIPS</span><button id="t-fy" class="on">For You</button><button id="t-tr">Trending</button><button id="t-fo">Following</button><button id="t-sv">Saved</button><button id="t-se">Search</button></div>
+  <div id="stage">
+    <canvas id="cv" width="540" height="960"></canvas>
+    <div id="side"><button id="b-like">Like</button><button id="b-cm">Comments</button><button id="b-sv">Save</button><button id="b-sh">Share</button><button id="b-snd">Sound off</button></div>
+    <div id="info"><div class="cr"><span class="av" id="av"></span><span id="cn"></span><button id="b-fo" style="padding:2px 10px;font-size:12px">Follow</button></div><div id="cap"></div><div id="tags"></div><div class="note" id="meta"></div></div>
+  </div>
+  <div id="nav"><button id="b-prev">Previous</button><span class="note" id="pos"></span><button id="b-next" class="on">Next clip</button></div>
+  <div id="sheet"></div>
+  <div id="toast"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  // ============ 10,000,000 clips: every clip number from 0 to 9,999,999 is its own made-up video ============
+  const N = 10000000;
+  const $ = id => document.getElementById(id);
+  const imul = Math.imul;
+  const hash = n => { n = (n ^ 61) ^ (n >>> 16); n = (n + (n << 3)) | 0; n = n ^ (n >>> 4); n = imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return n >>> 0; };
+  const rnd = (n, k) => (hash(n * 131 + k * 977 + 7) % 100000) / 100000;
+  const pick = (a, h) => a[h % a.length];
+  const SCENES = ["Bouncing Balls", "Robot Dance", "Rocket Launch", "City Timelapse", "Cooking Toss", "Pixel Runner", "Planet Orbit", "Paint Splash", "Fireworks", "Ocean Waves"];
+  const TAGS = ["dance", "rockets", "cooking", "citybuilder", "robots", "space", "fireworks", "ocean", "paint", "games", "lofi", "challenge", "satisfying", "fyp", "cartoon", "pixel", "science", "music", "slowmo", "loop", "colors", "adventure", "moon", "comics", "sunset", "retro", "nature", "engineer", "tinyworld", "glow", "speedrun", "builder", "magic", "ninja", "owls", "kart", "castle", "island", "plan", "teamwork", "zoom", "wow", "beats", "sparkle", "timelapse", "mystery", "heroes", "arcade", "stars", "chill"];
+  const ADJ = ["Tiny", "Mega", "Captain", "Pixel", "Cosmic", "Turbo", "Happy", "Sneaky", "Golden", "Frosty", "Jolly", "Zippy", "Lucky", "Mighty", "Sleepy", "Bouncy", "Neon", "Wild", "Brave", "Silly", "Rocket", "Fuzzy", "Sunny", "Electric", "Crystal"];
+  const NOUN = ["Fox", "Robot", "Owl", "Wizard", "Panda", "Comet", "Ninja", "Dragon", "Penguin", "Pilot", "Chef", "Builder", "Koala", "Falcon", "Yeti", "Knight", "Bot", "Otter", "Gecko", "Star", "Pirate", "Llama", "Tiger", "Jelly", "Moose", "Beetle", "Seal", "Cloud", "Bear", "Sparrow", "Panther", "Turtle", "Rabbit", "Hawk", "Whale", "Squid", "Ranger", "Scout", "Racer", "Maker"];
+  const OPEN = ["Wait for the end", "Watch it until the beat drops", "Nobody expected this", "Day {d} of making a tiny world", "Can you spot the secret?", "This took one hundred tries", "Rate this out of ten", "My favourite colours ever", "The loop is perfect", "Turn the sound on", "Try this challenge", "Tiny but mighty", "This is so relaxing", "Part {d} is even better", "Guess what happens next", "New trend, who is in?"];
+  const CMT = ["This is so cool!", "Part two please!", "I watched this five times", "The colours are perfect", "Who else is here early?", "Trend of the day, easy", "I want to make one like this", "That beat is stuck in my head", "Best clip today", "So smooth!", "Loop it forever", "Can you teach us how?", "This made my day", "Wow, how long did it take?", "Following right now", "I tried the challenge too!"];
+  function decode(n) {
+    n = ((n % N) + N) % N;
+    const scene = n % 10, pal = Math.floor(n / 10) % 20, creator = Math.floor(n / 200) % 1000, tag = Math.floor(n / 200000) % 50, h = hash(n);
+    const tags = [TAGS[tag], TAGS[(tag + 1 + (h % 48)) % 50]];
+    const cap = pick(OPEN, h >>> 3).replace("{d}", 2 + ((h >>> 9) % 98));
+    return { n, scene, pal, creator, tag, tags, cap, h };
+  }
+  const creatorName = c => ADJ[c % 25] + NOUN[Math.floor(c / 25) % 40] + (c % 7 === 0 ? "" : (c % 90) + 10);
+  const creatorHue = c => (c * 47) % 360;
+
+  // ============ trends: change every day ============
+  const day = Math.floor(Date.now() / 86400000);
+  const trendScore = t => (hash(t * 7 + day * 31) % 1000) / 10 + (hash(t * 13 + 5) % 100) / 10;
+  function trending() { return TAGS.map((t, i) => ({ t, i, s: trendScore(i) })).sort((a, b) => b.s - a.s); }
+  const views = s => Math.round((s * 21000 + 40000) * (0.55 + 0.45 * Math.min(1, ((Date.now() / 3600000) % 24) / 24 + .4)));
+  const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n);
+
+  // ============ saved things (this browser only) ============
+  const store = (k, d) => { try { return JSON.parse(localStorage.getItem("sipclips-" + k)) || d; } catch (e) { return d; } };
+  const put = (k, v) => { try { localStorage.setItem("sipclips-" + k, JSON.stringify(v)); } catch (e) {} };
+  let liked = store("liked", {}), saved = store("saved", {}), follows = store("follows", {}), myCm = store("cm", {}), tagLikes = store("taglikes", {});
+
+  // ============ the feed ============
+  let mode = "fy", feed = [], idx = 0, filterTag = -1;
+  const rand = () => Math.random();
+  function nextFor() {
+    if (mode === "fo") { const fl = Object.keys(follows); if (!fl.length) return null; const cr = +fl[Math.floor(rand() * fl.length)]; return (Math.floor(rand() * 50) * 200000) + cr * 200 + Math.floor(rand() * 200); }
+    if (mode === "sv") return null;
+    let tag;
+    if (filterTag >= 0) tag = filterTag;
+    else { // weights: base + trend boost + what you like
+      const tr = trending(), w = TAGS.map((t, i) => 1 + Math.max(0, trendScore(i) - 40) / 6 + (tagLikes[i] || 0) * 1.5); let tot = w.reduce((a, b) => a + b, 0), r = rand() * tot; tag = 0; for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) { tag = i; break; } }
+    }
+    return tag * 200000 + Math.floor(rand() * 200000);
+  }
+  function reset(m, tag) {
+    mode = m; filterTag = tag == null ? -1 : tag; feed = []; idx = 0;
+    document.querySelectorAll("#top button").forEach(b => b.classList.remove("on"));
+    ({ fy: "t-fy", tr: "t-tr", fo: "t-fo", sv: "t-sv", se: "t-se" })[m] && $(({ fy: "t-fy", tr: "t-tr", fo: "t-fo", sv: "t-sv", se: "t-se" })[m]).classList.add("on");
+    if (m === "sv") feed = Object.keys(saved).map(Number).reverse();
+    hide(); show();
+  }
+  function show() {
+    if (mode === "fo" && !Object.keys(follows).length) { sheetHTML("<h3>Following</h3><p>You are not following anyone yet. Creators here are all made-up characters. Tap Follow on a clip you like!</p>"); clip = null; return; }
+    if (mode === "sv" && !feed.length) { sheetHTML("<h3>Saved</h3><p>Nothing saved yet. Tap Save on a clip.</p>"); clip = null; return; }
+    while (feed.length <= idx) { const n = nextFor(); if (n == null) break; feed.push(n); }
+    if (mode === "sv" && idx >= feed.length) idx = 0;
+    load(feed[idx]);
+  }
+
+  // ============ drawing the clips ============
+  const cv = $("cv"), c = cv.getContext("2d"), W = 540, H = 960;
+  let clip = null, t0 = 0, T = 0, last = 0, audio = null, muted = true;
+  const hsl = (h, s, l, a) => "hsla(" + ((h % 360) + 360) % 360 + "," + s + "%," + l + "%," + (a == null ? 1 : a) + ")";
+  function palette(p, h) { const hue = p * 18 + (h % 7); return { b1: hsl(hue + 220, 55, 10), b2: hsl(hue + 260, 60, 22), a: hsl(hue, 90, 60), b: hsl(hue + 40, 90, 62), c: hsl(hue + 180, 85, 65), d: hsl(hue + 90, 80, 70) }; }
+  function bg(P, t) { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, P.b1); g.addColorStop(1, P.b2); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  const beat = (t, bpm) => { const ph = (t * bpm / 60) % 1; return Math.pow(1 - ph, 3); };
+  function bpmOf(k) { return 90 + (k.h % 6) * 14; }
+  const SC = [
+    // 0 bouncing balls
+    (k, P, t, r) => { const n = 6 + (k.h % 6); for (let i = 0; i < n; i++) { const sp = 1 + r(i) * 1.6, x = 60 + (W - 120) * ((Math.sin(t * sp + i * 1.7) + 1) / 2), y = H - 80 - Math.abs(Math.sin(t * sp * 1.3 + i)) * (400 + r(i + 9) * 300), rad = 26 + r(i + 3) * 40 + beat(t, bpmOf(k)) * 10; for (let tr = 5; tr > 0; tr--) { c.fillStyle = hsl(i * 40 + k.pal * 18, 90, 60, .08 * (6 - tr)); c.beginPath(); c.arc(x, y + tr * 10, rad, 0, 7); c.fill(); } c.fillStyle = [P.a, P.b, P.c, P.d][i % 4]; c.beginPath(); c.arc(x, y, rad, 0, 7); c.fill(); c.fillStyle = "rgba(255,255,255,.35)"; c.beginPath(); c.arc(x - rad * .3, y - rad * .3, rad * .3, 0, 7); c.fill(); } c.fillStyle = "rgba(0,0,0,.3)"; c.fillRect(0, H - 60, W, 60); },
+    // 1 robot dance
+    (k, P, t, r) => { const bp = bpmOf(k), b = beat(t, bp); for (let q = 0; q < 3; q++) { const cx = 100 + q * 170, bob = Math.sin(t * bp / 60 * Math.PI * 2 + q) * 18, base = H - 240; c.save(); c.translate(cx, base + bob); c.fillStyle = [P.a, P.b, P.c][q]; c.fillRect(-34, -70, 68, 90); c.fillStyle = P.d; c.fillRect(-26, -128, 52, 46); c.fillStyle = "#111"; c.fillRect(-16, -114, 10, 12); c.fillRect(6, -114, 10, 12); c.fillStyle = "#fff"; c.fillRect(-14 + b * 2, -112, 4, 4); c.fillRect(8 + b * 2, -112, 4, 4); c.strokeStyle = [P.a, P.b, P.c][q]; c.lineWidth = 12; c.lineCap = "round"; const a1 = Math.sin(t * bp / 30 + q) * 1.0; c.beginPath(); c.moveTo(-34, -55); c.lineTo(-70, -55 - 50 * Math.abs(a1)); c.moveTo(34, -55); c.lineTo(70, -55 - 50 * Math.abs(Math.cos(t * bp / 30 + q))); c.moveTo(-16, 20); c.lineTo(-22 + a1 * 14, 80); c.moveTo(16, 20); c.lineTo(22 - a1 * 14, 80); c.stroke(); c.fillStyle = P.a; c.fillRect(-2, -150, 4, 22); c.beginPath(); c.arc(0, -152, 7 + b * 5, 0, 7); c.fill(); c.restore(); } for (let i = 0; i < 4; i++) { const g = c.createRadialGradient(60 + i * 140, 0, 5, 60 + i * 140, 0, 600); g.addColorStop(0, hsl(k.pal * 18 + i * 60, 90, 60, .22 + b * .2)); g.addColorStop(1, "transparent"); c.fillStyle = g; c.fillRect(0, 0, W, H); } c.fillStyle = "rgba(0,0,0,.4)"; c.fillRect(0, H - 150, W, 150); },
+    // 2 rocket launch
+    (k, P, t, r) => { for (let i = 0; i < 70; i++) { c.fillStyle = "rgba(255,255,255," + (.3 + r(i) * .6) + ")"; c.fillRect(r(i) * W, (r(i + 99) * H + t * 120 * (.3 + r(i + 5))) % H, 2, 2 + r(i + 7) * 5); } const lt = t % 8, y = H - 120 - Math.max(0, lt - 1.5) * Math.max(0, lt - 1.5) * 38; c.fillStyle = "#3a3a4a"; c.fillRect(0, H - 90, W, 90); const cx = W / 2 + (lt < 1.5 ? Math.sin(t * 60) * 2 : 0); if (lt > 1) for (let i = 0; i < 14; i++) { const f = i / 14; c.fillStyle = hsl(20 + f * 40, 100, 60, 1 - f); c.beginPath(); c.ellipse(cx + Math.sin(t * 20 + i) * 10 * f, y + 70 + f * 140, 26 * (1 - f * .6), 40, 0, 0, 7); c.fill(); } c.fillStyle = "#eee"; c.fillRect(cx - 28, y - 130, 56, 170); c.fillStyle = P.a; c.beginPath(); c.moveTo(cx - 28, y - 130); c.lineTo(cx, y - 210); c.lineTo(cx + 28, y - 130); c.fill(); c.fillStyle = P.b; c.beginPath(); c.moveTo(cx - 28, y + 20); c.lineTo(cx - 62, y + 70); c.lineTo(cx - 28, y + 40); c.fill(); c.beginPath(); c.moveTo(cx + 28, y + 20); c.lineTo(cx + 62, y + 70); c.lineTo(cx + 28, y + 40); c.fill(); c.fillStyle = P.c; c.beginPath(); c.arc(cx, y - 70, 15, 0, 7); c.fill(); if (lt < 1.5) { c.fillStyle = "#fff"; c.font = "bold 90px system-ui"; c.textAlign = "center"; c.fillText(String(Math.max(1, 3 - Math.floor(lt * 2))), W / 2, 300); } },
+    // 3 city timelapse
+    (k, P, t, r) => { const lt = (t % 8) / 8, day = .5 + .5 * Math.sin(lt * Math.PI * 2 - 1.4); const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, hsl(220, 60, 8 + day * 40)); g.addColorStop(1, hsl(30 + k.pal, 70, 20 + day * 50)); c.fillStyle = g; c.fillRect(0, 0, W, H); const n = 11; for (let i = 0; i < n; i++) { const bw = W / n, hgt = (120 + r(i) * 460) * Math.min(1, lt * 2.2 + .15), x = i * bw; c.fillStyle = hsl(k.pal * 18 + i * 9, 30, 18 + r(i + 4) * 14); c.fillRect(x + 2, H - 70 - hgt, bw - 4, hgt); for (let yy = 0; yy < hgt - 14; yy += 22) for (let xx = 8; xx < bw - 14; xx += 16) { const on = r(i * 50 + yy + xx) > .45 * day + .1; c.fillStyle = on ? "rgba(255,225,130,.95)" : "rgba(120,160,210,.35)"; c.fillRect(x + xx, H - 70 - hgt + 8 + yy, 8, 12); } } c.fillStyle = "#222"; c.fillRect(0, H - 70, W, 70); for (let i = 0; i < 4; i++) { const x = ((t * 80 * (1 + i * .3) + i * 140) % (W + 80)) - 40; c.fillStyle = [P.a, P.b, P.c, P.d][i]; c.fillRect(x, H - 50 + (i % 2) * 18, 40, 14); } },
+    // 4 cooking toss
+    (k, P, t, r) => { c.fillStyle = "rgba(255,255,255,.05)"; c.fillRect(0, 0, W, H); const px = W / 2, py = H - 220, tilt = Math.sin(t * 3) * .12; c.save(); c.translate(px, py); c.rotate(tilt); c.fillStyle = "#2b2b33"; c.fillRect(-150, -10, 300, 24); c.fillRect(150, -4, 170, 12); c.restore(); for (let i = 0; i < 7; i++) { const ph = (t * (.7 + r(i) * .4) + r(i + 20)) % 1, x = px - 110 + r(i + 5) * 220 + Math.sin(ph * 6) * 20, y = py - Math.sin(ph * Math.PI) * (340 + r(i + 8) * 200), rot = ph * 12; c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = [P.a, P.b, P.c, P.d][i % 4]; if (i % 3 === 0) { c.fillRect(-18, -18, 36, 36); } else if (i % 3 === 1) { c.beginPath(); c.arc(0, 0, 20, 0, 7); c.fill(); } else { c.beginPath(); c.moveTo(0, -22); c.lineTo(20, 16); c.lineTo(-20, 16); c.fill(); } c.restore(); } for (let i = 0; i < 12; i++) { const ph = (t * .5 + i / 12) % 1; c.fillStyle = "rgba(255,255,255," + (.25 * (1 - ph)) + ")"; c.beginPath(); c.arc(px - 100 + (i % 5) * 50 + Math.sin(t + i) * 12, py - 30 - ph * 220, 18 + ph * 26, 0, 7); c.fill(); } },
+    // 5 pixel runner
+    (k, P, t, r) => { for (let l = 0; l < 3; l++) { c.fillStyle = hsl(k.pal * 18 + 200 + l * 15, 40, 14 + l * 8); const sp = 20 + l * 50; for (let i = -1; i < 8; i++) { const x = i * 120 - ((t * sp) % 120), hh = 120 + r(i + l * 9 + Math.floor(t * sp / 120) % 50) * 140; c.fillRect(x, H - 140 - hh - l * 40, 116, hh + l * 40); } } c.fillStyle = P.d; c.fillRect(0, H - 140, W, 140); c.fillStyle = "rgba(0,0,0,.2)"; for (let i = 0; i < 14; i++) c.fillRect(i * 48 - ((t * 240) % 48), H - 140, 24, 140); const jt = (t * 1.4) % 1, jump = jt < .5 ? Math.sin(jt * 2 * Math.PI) * 180 : 0; for (let i = 0; i < 3; i++) { const x = W - ((t * 240 + i * 260) % (W + 200)) + 40; c.fillStyle = P.a; c.fillRect(x, H - 200, 40, 60); } c.fillStyle = P.c; c.fillRect(120, H - 220 - jump, 56, 80); c.fillStyle = "#fff"; c.fillRect(150, H - 205 - jump, 14, 14); c.fillStyle = "#111"; c.fillRect(156, H - 202 - jump, 6, 8); c.fillStyle = P.b; const lg = Math.sin(t * 20) * 14; c.fillRect(128 + lg, H - 142 - jump, 16, 22); c.fillRect(150 - lg, H - 142 - jump, 16, 22); },
+    // 6 planet orbit
+    (k, P, t, r) => { for (let i = 0; i < 80; i++) { c.fillStyle = "rgba(255,255,255," + (.2 + r(i) * .7) + ")"; c.fillRect(r(i) * W, r(i + 40) * H, 2, 2); } const cx = W / 2, cy = H / 2; const g = c.createRadialGradient(cx, cy, 5, cx, cy, 90 + beat(t, 90) * 8); g.addColorStop(0, "#fff7b0"); g.addColorStop(.4, P.b); g.addColorStop(1, "transparent"); c.fillStyle = g; c.beginPath(); c.arc(cx, cy, 110, 0, 7); c.fill(); const n = 3 + (k.h % 4); for (let i = 0; i < n; i++) { const rad = 120 + i * 62, sp = 1.1 / (1 + i * .5), a = t * sp + r(i) * 6; c.strokeStyle = "rgba(255,255,255,.12)"; c.lineWidth = 2; c.beginPath(); c.ellipse(cx, cy, rad, rad * .55, 0, 0, 7); c.stroke(); const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad * .55, pr = 12 + r(i + 7) * 20; c.fillStyle = [P.a, P.c, P.d, P.b][i % 4]; c.beginPath(); c.arc(x, y, pr, 0, 7); c.fill(); if (i % 2) { c.strokeStyle = "rgba(255,255,255,.6)"; c.lineWidth = 4; c.beginPath(); c.ellipse(x, y, pr * 1.8, pr * .5, .3, 0, 7); c.stroke(); } } const ct = (t * 160) % (W + 400); c.strokeStyle = "rgba(180,230,255,.8)"; c.lineWidth = 4; c.beginPath(); c.moveTo(ct - 400, 100 + (ct - 400) * .2); c.lineTo(ct, 100 + ct * .2 - 80); c.stroke(); },
+    // 7 paint splash
+    (k, P, t, r) => { c.fillStyle = "#f6f1e6"; c.fillRect(0, 0, W, H); for (let i = 0; i < 16; i++) { const st = i * .5, tt = Math.max(0, (t % 8) - st); if (tt <= 0) continue; const gr = Math.min(1, tt * 1.6), x = 40 + r(i) * (W - 80), y = 80 + r(i + 30) * (H - 160), rad = (40 + r(i + 7) * 120) * (1 - Math.pow(1 - gr, 3)); c.fillStyle = [P.a, P.b, P.c, P.d][i % 4]; c.beginPath(); for (let a = 0; a < 20; a++) { const aa = a / 20 * Math.PI * 2, rr = rad * (.75 + .35 * Math.sin(a * 3 + i * 2)); c.lineTo(x + Math.cos(aa) * rr, y + Math.sin(aa) * rr); } c.fill(); for (let d = 0; d < 7; d++) { const aa = r(i * 9 + d) * 6.28, dd = rad * (1.2 + r(i * 7 + d) * .9) * gr; c.beginPath(); c.arc(x + Math.cos(aa) * dd, y + Math.sin(aa) * dd, 3 + r(d + i) * 8, 0, 7); c.fill(); } } },
+    // 8 fireworks
+    (k, P, t, r) => { c.fillStyle = "#0a0a1a"; c.fillRect(0, 0, W, H); c.fillStyle = "#14142a"; for (let i = 0; i < 9; i++) c.fillRect(i * 62, H - 120 - r(i) * 140, 58, 400); for (let f = 0; f < 6; f++) { const per = 1.7, ph = ((t + f * .8) % per) / per, bx = 90 + r(f + Math.floor((t + f * .8) / per) % 9) * (W - 180), by = 220 + r(f + 30 + Math.floor((t + f * .8) / per) % 9) * 300; if (ph < .3) { c.fillStyle = P.d; c.fillRect(bx - 2, H - 120 - (H - 120 - by) * (ph / .3), 4, 16); continue; } const e = (ph - .3) / .7, hue = k.pal * 18 + f * 55; for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283, d = e * (110 + r(f + i) * 50), g = e * e * 60; c.fillStyle = hsl(hue + i * 3, 100, 65, 1 - e); c.beginPath(); c.arc(bx + Math.cos(a) * d, by + Math.sin(a) * d + g, 4 * (1 - e) + 1, 0, 7); c.fill(); } } },
+    // 9 ocean
+    (k, P, t, r) => { const g = c.createLinearGradient(0, 0, 0, H * .6); g.addColorStop(0, hsl(k.pal * 18 + 20, 80, 70)); g.addColorStop(1, hsl(k.pal * 18 + 40, 90, 85)); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = "#fff6c0"; c.beginPath(); c.arc(W * .7, H * .3 + Math.sin(t * .8) * 10, 70, 0, 7); c.fill(); for (let l = 0; l < 7; l++) { const y = H * .55 + l * 60; c.fillStyle = hsl(k.pal * 18 + 190 + l * 6, 70, 55 - l * 5); c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 12) c.lineTo(x, y + Math.sin(x / 50 + t * (1 + l * .3) + l) * (10 + l * 2)); c.lineTo(W, H); c.fill(); if (l === 1) { const bx = W / 2 + Math.sin(t * .6) * 120, by = y + Math.sin(bx / 50 + t * 1.3 + 1) * 12; c.save(); c.translate(bx, by - 10); c.rotate(Math.cos(bx / 50 + t * 1.3 + 1) * .12); c.fillStyle = P.a; c.fillRect(-50, -10, 100, 26); c.fillStyle = "#eee"; c.beginPath(); c.moveTo(0, -12); c.lineTo(0, -100); c.lineTo(46, -20); c.fill(); c.restore(); } } }
+  ];
+  function drawClip() {
+    if (!clip) return; const k = clip, P = k.P, t = T; c.save(); bg(P, t); c.textAlign = "start"; SC[k.scene](k, P, t, i => rnd(k.n, i)); c.restore();
+    c.fillStyle = "rgba(255,255,255,.9)"; c.font = "bold 30px system-ui"; c.textAlign = "left"; const cap = k.cap, w = c.measureText(cap).width; if (w > W - 60) { c.font = "bold 24px system-ui"; } c.shadowColor = "#000"; c.shadowBlur = 8; c.fillText(cap, 24, 60); c.shadowBlur = 0;
+    c.fillStyle = "rgba(255,255,255,.25)"; c.fillRect(0, 0, W, 5); c.fillStyle = "#ff4d8d"; c.fillRect(0, 0, W * ((T % 8) / 8), 5);
+  }
+  function frame(now) { requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.1, (now - last) / 1000)); last = now; if (document.hidden) return; T += dt; drawClip(); tickBeat(); }
+  // ============ sound (off until you press it; made by the browser, no files) ============
+  let nextBeat = 0;
+  function tickBeat() {
+    if (muted || !audio || !clip) return; const bp = bpmOf(clip), step = 60 / bp / 2; while (nextBeat < audio.currentTime + .1) { const i = Math.round(nextBeat / step), tm = Math.max(nextBeat, audio.currentTime); const o = audio.createOscillator(), g = audio.createGain(); const scale = [0, 3, 5, 7, 10, 12], f = 110 * Math.pow(2, (scale[(clip.h + i * 3) % 6]) / 12) * (i % 8 < 4 ? 1 : 2); o.type = i % 2 ? "triangle" : "square"; o.frequency.value = f; g.gain.setValueAtTime(.05, tm); g.gain.exponentialRampToValueAtTime(.001, tm + step * .9); o.connect(g); g.connect(audio.destination); o.start(tm); o.stop(tm + step); if (i % 4 === 0) { const k2 = audio.createOscillator(), g2 = audio.createGain(); k2.frequency.setValueAtTime(140, tm); k2.frequency.exponentialRampToValueAtTime(40, tm + .15); g2.gain.setValueAtTime(.18, tm); g2.gain.exponentialRampToValueAtTime(.001, tm + .2); k2.connect(g2); g2.connect(audio.destination); k2.start(tm); k2.stop(tm + .22); } nextBeat += step; }
+  }
+  $("b-snd").onclick = () => { if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } } muted = !muted; if (!muted) { audio.resume(); nextBeat = audio.currentTime; } $("b-snd").textContent = muted ? "Sound off" : "Sound on"; };
+
+  // ============ the page ============
+  function load(n) {
+    const d = decode(n); d.P = palette(d.pal, d.h); clip = d; T = 0;
+    $("cn").textContent = creatorName(d.creator); const av = $("av"); av.textContent = creatorName(d.creator)[0]; av.style.background = hsl(creatorHue(d.creator), 70, 45);
+    $("cap").textContent = d.cap; $("tags").innerHTML = d.tags.map(t => '<span data-t="' + TAGS.indexOf(t) + '">#' + t + "</span>").join("") + '<span style="color:#9a9ac0">#' + SCENES[d.scene].toLowerCase().replace(/ /g, "") + "</span>";
+    $("tags").querySelectorAll("[data-t]").forEach(s => { s.onclick = () => reset("fy", +s.dataset.t); });
+    const lk = 200 + (d.h % 90000) * 3 + (liked[n] ? 1 : 0); $("meta").textContent = "Clip number " + n.toLocaleString() + " of 10,000,000 - " + fmt(lk * 4) + " views (made-up numbers)";
+    $("b-like").textContent = (liked[n] ? "Liked " : "Like ") + fmt(lk); $("b-like").classList.toggle("on", !!liked[n]); $("b-sv").textContent = saved[n] ? "Saved" : "Save"; $("b-sv").classList.toggle("on", !!saved[n]);
+    $("b-fo").textContent = follows[d.creator] ? "Following" : "Follow"; $("b-fo").classList.toggle("on", !!follows[d.creator]);
+    $("pos").textContent = (idx + 1) + (mode === "sv" ? " / " + feed.length : "") + (filterTag >= 0 ? "  #" + TAGS[filterTag] : "");
+    if (new URLSearchParams(location.search).get("clip") !== String(n)) { try { history.replaceState(null, "", "?clip=" + n); } catch (e) {} }
+    nextBeat = audio ? audio.currentTime : 0;
+  }
+  const toast = m => { const t = $("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 2200); };
+  const sheet = $("sheet"); const sheetHTML = h => { sheet.innerHTML = h + '<p><button id="sh-x">Close</button></p>'; sheet.style.display = "block"; $("sh-x").onclick = hide; }; const hide = () => { sheet.style.display = "none"; };
+  const go = d => { hide(); if (mode === "sv") { if (!feed.length) return; idx = (idx + d + feed.length) % feed.length; } else idx = Math.max(0, idx + d); show(); };
+  $("b-next").onclick = () => go(1); $("b-prev").onclick = () => go(-1);
+  document.addEventListener("keydown", e => { if (e.target.tagName === "INPUT") return; if (e.key === "ArrowDown" || e.key === "ArrowRight") go(1); if (e.key === "ArrowUp" || e.key === "ArrowLeft") go(-1); if (e.key.toLowerCase() === "l") $("b-like").click(); });
+  let ty = null; $("stage").addEventListener("pointerdown", e => { ty = e.clientY; }); $("stage").addEventListener("pointerup", e => { if (ty == null) return; const dy = e.clientY - ty; ty = null; if (dy < -60) go(1); else if (dy > 60) go(-1); });
+  $("stage").addEventListener("wheel", e => { e.preventDefault(); if (Math.abs(e.deltaY) > 20 && !wheelLock) { wheelLock = true; setTimeout(() => wheelLock = false, 500); go(e.deltaY > 0 ? 1 : -1); } }, { passive: false }); let wheelLock = false;
+  $("b-like").onclick = () => { if (!clip) return; const n = clip.n; if (liked[n]) { delete liked[n]; tagLikes[clip.tag] = Math.max(0, (tagLikes[clip.tag] || 0) - 1); } else { liked[n] = 1; tagLikes[clip.tag] = (tagLikes[clip.tag] || 0) + 1; toast("Liked! You will see more #" + TAGS[clip.tag]); } put("liked", liked); put("taglikes", tagLikes); load(n); };
+  $("b-sv").onclick = () => { if (!clip) return; const n = clip.n; if (saved[n]) delete saved[n]; else saved[n] = 1; put("saved", saved); load(n); };
+  $("b-fo").onclick = () => { if (!clip) return; const c2 = clip.creator; if (follows[c2]) delete follows[c2]; else { follows[c2] = 1; toast("Following " + creatorName(c2) + " (a made-up creator)"); } put("follows", follows); load(clip.n); };
+  $("b-sh").onclick = () => { if (!clip) return; const u = location.origin + location.pathname + "?clip=" + clip.n; try { navigator.clipboard.writeText(u); toast("Link copied. Anyone with this page can open clip " + clip.n.toLocaleString() + "."); } catch (e) { toast("Clip number " + clip.n.toLocaleString()); } };
+  const bad = /(\d{6,}|@|https?:|www\.|\.com|my name|my school|i live)/i;
+  $("b-cm").onclick = () => {
+    if (!clip) return; const n = clip.n, h = clip.h; let html = "<h3>Comments</h3>"; const list = []; for (let i = 0; i < 7; i++) list.push({ who: creatorName((h >>> (i + 2)) % 1000 + i), t: CMT[(h + i * 5) % CMT.length] }); (myCm[n] || []).forEach(m => list.unshift({ who: "You", t: m }));
+    html += list.map(m => '<div class="cm"><b>' + m.who + "</b> " + m.t.replace(/[<>&]/g, "") + "</div>").join("") + '<p><input id="cm-in" maxlength="80" placeholder="Say something kind (no real names, no numbers or links)"></p><p><button id="cm-go" class="on">Post</button></p><p class="note">All the other commenters are made-up characters. Your comments stay on this device.</p>';
+    sheetHTML(html); $("cm-go").onclick = () => { const v = $("cm-in").value.trim(); if (!v) return; if (bad.test(v)) { toast("Keep it private: no names, numbers, links or where you live."); return; } (myCm[n] = myCm[n] || []).push(v.slice(0, 80)); put("cm", myCm); $("b-cm").click(); };
+  };
+  function trendSheet() {
+    const tr = trending().slice(0, 12), top = tr[0]; let html = '<h3>Trending today</h3><p class="note">Trends change every day. Trend of the day: <b>#' + top.t + "</b> challenge! Watch some clips, then try making your own idea.</p>";
+    html += tr.map((x, i) => '<div class="tr" data-t="' + x.i + '"><b>' + (i + 1) + '</b><div>#' + x.t + '<div class="bar" style="width:' + Math.round(20 + x.s * .8) + '%"></div></div><span class="note">' + fmt(views(x.s)) + " views</span></div>").join("");
+    html += '<p class="note">Hot clips right now are picked from the trending tags. Numbers are made-up.</p>'; sheetHTML(html); sheet.querySelectorAll(".tr").forEach(r => { r.onclick = () => reset("fy", +r.dataset.t); });
+  }
+  function searchSheet() {
+    sheetHTML('<h3>Search</h3><p><input id="se-in" placeholder="a hashtag like #space, or a clip number 0 to 9999999"></p><p><button id="se-go" class="on">Go</button></p><p class="note">All ' + TAGS.length + " tags: " + TAGS.map(t => '<a href="#" data-t="' + TAGS.indexOf(t) + '" style="color:#5cd6ff">#' + t + "</a>").join(" ") + "</p>");
+    sheet.querySelectorAll("a[data-t]").forEach(a => { a.onclick = e => { e.preventDefault(); reset("fy", +a.dataset.t); }; });
+    $("se-go").onclick = () => { const v = $("se-in").value.trim().replace(/^#/, "").toLowerCase(); if (/^\d+$/.test(v)) { const n = +v; if (n >= 0 && n < N) { mode = "fy"; filterTag = -1; feed = [n]; idx = 0; hide(); show(); return; } } const i = TAGS.indexOf(v); if (i >= 0) reset("fy", i); else toast("No tag called that. Try one from the list."); };
+  }
+  $("t-fy").onclick = () => reset("fy"); $("t-tr").onclick = () => { reset("fy"); trendSheet(); document.querySelectorAll("#top button").forEach(b => b.classList.remove("on")); $("t-tr").classList.add("on"); }; $("t-fo").onclick = () => reset("fo"); $("t-sv").onclick = () => reset("sv"); $("t-se").onclick = () => { searchSheet(); document.querySelectorAll("#top button").forEach(b => b.classList.remove("on")); $("t-se").classList.add("on"); };
+
+  // healthy-use reminder
+  const startT = Date.now(); setInterval(() => { if (Date.now() - startT > 30 * 60000 && !sessionStorage.getItem("sip-rem")) { sessionStorage.setItem("sip-rem", "1"); sheetHTML("<h3>Time for a break</h3><p>You have been watching clips for 30 minutes. Stand up, stretch, drink some water, and look at something far away. The clips will be here later!</p>"); } }, 30000);
+
+  window.SIPCLIPS = { N, decode, trending, creatorName, get clip() { return clip; }, reset, go };
+  const q = new URLSearchParams(location.search).get("clip"); if (q && /^\d+$/.test(q) && +q < N) { feed = [+q]; show(); } else show();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
