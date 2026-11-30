@@ -154,7 +154,11 @@
   function drawCar(o) {
     const q = pos(o, 0.14), horiz = Math.abs(o.dx) > .5, rx = R(q[0], q[1]); const w = horiz ? .62 : .3, d = horiz ? .3 : .62; const a = R(q[0] - w / 2, q[1] - d / 2), b = R(q[0] + w / 2, q[1] + d / 2);
     const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
-    box(x0, y0, x1, y1, 2, 7, o.col); box(x0 + (x1 - x0) * .22, y0 + (y1 - y0) * .22, x1 - (x1 - x0) * .22, y1 - (y1 - y0) * .22, 7, 11, mix(o.col, "#9fc4e8", .45)); if (night > .3) glow(rx[0], rx[1], 5, 14, "rgba(255,240,170,.9)");
+    const jm = A.calc().jam || 0, s0 = P(rx[0], rx[1], 0); ell(s0[0] + 2, s0[1] + 1, 9 * zoom + 1, 4 * zoom + .6, "rgba(0,0,0," + (.28 * L).toFixed(2) + ")");
+    box(x0, y0, x1, y1, 2, 7, o.col); box(x0 + (x1 - x0) * .22, y0 + (y1 - y0) * .22, x1 - (x1 - x0) * .22, y1 - (y1 - y0) * .22, 7, 11, mix(o.col, "#9fc4e8", .45));
+    const fw = R(q[0] + o.dx * .3, q[1] + o.dy * .3), bk = R(q[0] - o.dx * .3, q[1] - o.dy * .3), fp = P(fw[0], fw[1], 5), bp = P(bk[0], bk[1], 5);
+    ell(fp[0], fp[1], 1.3 * zoom + .5, 1.1 * zoom + .4, night > .3 ? "#fff6c8" : "#e8e8e0"); ell(bp[0], bp[1], 1.4 * zoom + .5, 1.1 * zoom + .4, jm > .3 ? "#ff2a2a" : "#a02020");
+    if (night > .3) { glow(fw[0], fw[1], 4, 20, "rgba(255,240,170,.8)"); if (jm > .3) glow(bk[0], bk[1], 4, 12, "rgba(255,40,40,.7)"); }
   }
 
   // ----- ground, roads, sky -----
@@ -178,6 +182,16 @@
     for (let k = 0; k < YC.length; k++) for (let i = 0; i < XC.length - 1; i++) { const x0 = XC[i] + GAP, x1 = XC[i + 1] - GAP; for (let d = 0; d < 4; d++) { const a = x0 + (x1 - x0) * (d + .15) / 4, b = x0 + (x1 - x0) * (d + .6) / 4; quad(a, YC[k] - .02, b, YC[k] + .02, "#e8d36a", .5); } }
     for (let k = 0; k < XC.length; k++) for (let j = 0; j < YC.length - 1; j++) { const y0 = YC[j] + GAP, y1 = YC[j + 1] - GAP; for (let d = 0; d < 4; d++) { const a = y0 + (y1 - y0) * (d + .15) / 4, b = y0 + (y1 - y0) * (d + .6) / 4; quad(XC[k] - .02, a, XC[k] + .02, b, "#e8d36a", .5); } }
   }
+  // zebra crossings and street lamps at every junction
+  function junctions() {
+    if (zoom < .3) return;
+    for (let i = 0; i < XC.length; i++) for (let j = 0; j < YC.length; j++) {
+      const x = XC[i], y = YC[j], a = R(x, y), s = P(a[0], a[1], 0); if (s[0] < -70 || s[0] > W + 70 || s[1] < -70 || s[1] > H + 110) continue;
+      for (let k = 0; k < 4; k++) { const o = -.17 + k * .115; quad(x + .28, y + o, x + .44, y + o + .05, "#ececec", .55); quad(x - .44, y + o, x - .28, y + o + .05, "#ececec", .55); quad(x + o, y + .28, x + o + .05, y + .44, "#ececec", .55); quad(x + o, y - .44, x + o + .05, y - .28, "#ececec", .55); }
+      const lr = R(x + .36, y + .36), b = P(lr[0], lr[1], 0), t = P(lr[0], lr[1], 17);
+      c.strokeStyle = lit("#4a4e58", 1); c.lineWidth = Math.max(1, 1.5 * zoom); c.beginPath(); c.moveTo(b[0], b[1]); c.lineTo(t[0], t[1]); c.stroke(); ell(t[0], t[1], 2 * zoom + .8, 1.5 * zoom + .6, night > .3 ? "#fff3b0" : lit("#d8d8d0", 1)); glow(lr[0], lr[1], 17, 34, "rgba(255,225,150,.55)");
+    }
+  }
   function quad(x0, y0, x1, y1, col, z) { const a = R(x0, y0), b = R(x1, y1); ground(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), col, z); }
 
   // ----- frame -----
@@ -192,13 +206,14 @@
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); needFit = true; }
     W = w; H = h; c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); if (needFit) fitView();
     ox = W / 2 + panX; oy = H * .52 + panY + (WW + WH) * TH / 4 * zoom * 0 + 40 * zoom;
-    const S = A.S(); sky(); island(); roads(); hits = [];
-    // population of walkers and cars
-    const want = S.pop < 1 ? 0 : Math.min(300, Math.max(1, Math.round(Math.pow(S.pop, 0.34) * 3))), wantCars = S.pop < 16 ? 0 : Math.min(70, Math.round(want / 3.5));
+    const S = A.S(); sky(); island(); roads(); junctions(); hits = [];
+    // population of walkers and cars (more cars and slower when there are traffic jams)
+    const cal0 = A.calc(), jam = cal0.jam || 0, pol = cal0.pol || 0;
+    const want = S.pop < 1 ? 0 : Math.min(300, Math.max(1, Math.round(Math.pow(S.pop, 0.34) * 3))), wantCars = S.pop < 16 ? 0 : Math.min(110, Math.round(want / 3.5 * (1 + jam * .8)));
     while (PEOPLE.length < want) PEOPLE.push(Object.assign(mk(.7), { skin: pick(SKIN), shirt: pick(SHIRT), hair: pick(HAIR), say: "", sayT: 0, sol: false })); while (PEOPLE.length > want) PEOPLE.pop();
     while (CARS.length < wantCars) CARS.push(Object.assign(mk(2.2), { col: pick(CARC) })); while (CARS.length > wantCars) CARS.pop();
     const solFrac = S.pop > 0 ? clamp(S.sol / Math.max(1, S.pop), 0, 1) : 0, nSol = Math.round(PEOPLE.length * Math.min(.5, solFrac * 5)); PEOPLE.forEach((p, i) => { p.sol = i < nSol; });
-    PEOPLE.forEach(p => move(p, dt)); CARS.forEach(o => move(o, dt));
+    PEOPLE.forEach(p => move(p, dt)); CARS.forEach(o => move(o, dt * (1 - .65 * jam)));
     talkT -= dt; if (talkT <= 0 && PEOPLE.length) { talkT = 2 + Math.random() * 2; const p = pick(PEOPLE); if (!p.sayT) { p.say = say(p); p.sayT = 3.4; } }
     // collect drawables
     const list = [];
@@ -219,6 +234,11 @@
       const pa = P(rx0, ry1, 0), pb = P(rx1, ry0, 0), top = P((rx0 + rx1) / 2, (ry0 + ry1) / 2, hgt + 24 + (id >= 0 ? 8 : 0)), bot = P(rx1, ry1, 0), tp = P(rx0, ry0, 0);
       hits.push({ s: e.s, x0: pa[0], x1: pb[0], y0: Math.min(top[1], tp[1]), y1: bot[1], cx: (pa[0] + pb[0]) / 2, occ: id >= 0 });
     }
+    // smog: brown haze that grows with pollution
+    if (pol > .04) { const sg = c.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, "rgba(120,98,60," + (pol * .5).toFixed(2) + ")"); sg.addColorStop(1, "rgba(150,128,86," + (pol * .2).toFixed(2) + ")"); c.fillStyle = sg; c.fillRect(0, 0, W, H); }
+    // rain now and then
+    const rain = clamp((Math.sin(S.t / 83 + 1) - .7) * 3.3, 0, 1);
+    if (rain > .02) { c.fillStyle = "rgba(50,65,95," + (rain * .2).toFixed(2) + ")"; c.fillRect(0, 0, W, H); c.strokeStyle = "rgba(205,225,255,.45)"; c.lineWidth = 1; c.beginPath(); const nr = Math.round(150 * rain); for (let k = 0; k < nr; k++) { const h2 = hash(k * 131 + 7), rx = (h2 % 1000) / 1000 * (W + 40) - 20, ry = ((((h2 >> 10) % 1000) / 1000 * H) + T * (520 + k % 5 * 60)) % H; c.moveTo(rx, ry); c.lineTo(rx - 5, ry + 14); } c.stroke(); }
     // night light overlay
     if (night > .05) { c.fillStyle = "rgba(10,16,50," + (night * .28).toFixed(2) + ")"; c.fillRect(0, 0, W, H); }
     // confetti and sign on holidays

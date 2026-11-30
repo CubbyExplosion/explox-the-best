@@ -342,15 +342,19 @@
     const bud = { safety: S.bud.safety / 100, health: S.bud.health / 100, education: S.bud.edu / 100 };
     CATS.forEach(c => { cov[c.k] = (!c.need || pe <= 0) ? 1 : Math.min(1, sup[c.k] * (c.k === "food" && law("freefood") ? 1.25 : 1) * (c.k === "food" && at === "harvest" ? 1.3 : 1) * (c.k === "food" ? 1 + ag.farm : 1) * (bud[c.k] || 1) / (pe * c.need)); });
     const hunger = 100 * (1 - cov.food);
-    const polLoad = sup.industry * 0.4, polPen = 20 * Math.min(1, Math.max(0, polLoad - sup.nature) / Math.max(1, pe * 0.3));
+    // realism: jobs (are there enough workplaces?), traffic jams (not enough roads and transport) and smog (factories + car exhaust, cleaned by nature)
+    const jam = clamp(1 - cov.transport, 0, 1), workers = pe * 0.5;
+    const jobSup = sup.industry + sup.shops * 0.8 + (sup.health + sup.education + sup.fun + sup.safety + sup.vacation + sup.transport) * 0.3;
+    const emp = workers > 0 ? Math.min(1, jobSup / workers) : 1;
+    const polLoad = sup.industry * 0.4 + pe * 0.08 * jam, polR = Math.min(1, Math.max(0, polLoad - sup.nature) / Math.max(1, pe * 0.3)), polPen = 20 * polR;
     let h = 0; CATS.forEach(c => { h += c.w * cov[c.k]; });
-    h = clamp(h - (law("clean") ? 0 : polPen + ag.pol) + ag.hp + 10 * cov.special + (S.hol > 0 ? 20 : 0) + (law("lowtax") ? 5 : 0) - (law("hightax") ? 8 : 0) + (law("happyhour") ? 5 : 0) + (ah ? HBONUS[at] : 0) - (S.tax - 15) * 0.4 + ({ democracy: 3, republic: 2, dictatorship: -8 }[S.gov] || 0), 0, 100);
+    h = clamp(h - 14 * (1 - emp) - (law("clean") ? 0 : polPen + ag.pol) + ag.hp + 10 * cov.special + (S.hol > 0 ? 20 : 0) + (law("lowtax") ? 5 : 0) - (law("hightax") ? 8 : 0) + (law("happyhour") ? 5 : 0) + (ah ? HBONUS[at] : 0) - (S.tax - 15) * 0.4 + ({ democracy: 3, republic: 2, dictatorship: -8 }[S.gov] || 0), 0, 100);
     const appr = clamp(h * 0.7 + (100 - hunger) * 0.2 + cov.safety * 10 - (S.tax - 15) * 1.0, 0, 100);
-    const tax = S.pop * 0.5 * (h / 100) * (1 + (law("school") ? 1 : 0.5) * cov.education) * (S.tax / 15);
+    const tax = S.pop * 0.5 * (h / 100) * (1 + (law("school") ? 1 : 0.5) * cov.education) * (S.tax / 15) * (0.6 + 0.4 * emp);
     const jobs = Math.min(sup.industry, S.pop * 0.5) * 0.8;
     const shops = Math.min(sup.shops, S.pop * 0.6) * 0.4 * (h / 100) * (at === "market" ? 2 : 1);
     const tour = h >= 30 ? Math.min(sup.vacation, Math.max(S.pop, 10) * 0.3) * 2 * (law("tourism") ? 1.5 : 1) * (at === "tourism" ? 2 : 1) : 0;
-    let gross = (tax + jobs + shops + tour) * (1 + 0.5 * cov.special) * (1 + 0.01 * S.conq.length) * (S.hol > 0 ? 0.5 : 1) * (law("lowtax") ? 0.9 : 1) * (law("hightax") ? 1.2 : 1) * (h >= 90 && hunger < 5 ? 1.05 : 1) * (S.gov === "monarchy" ? 1.05 : 1) * (1 + ag.share) * (S.pen > 0 ? 0.9 : 1) * (S.war && S.war.mil ? 1 - Math.min(.5, S.war.mil / Math.max(1, S.pop) * .8) : 1) * (at === "party" ? 0.85 : at === "rest" ? 0.6 : 1);
+    let gross = (tax + jobs + shops + tour) * (1 - 0.15 * jam) * (1 + 0.5 * cov.special) * (1 + 0.01 * S.conq.length) * (S.hol > 0 ? 0.5 : 1) * (law("lowtax") ? 0.9 : 1) * (law("hightax") ? 1.2 : 1) * (h >= 90 && hunger < 5 ? 1.05 : 1) * (S.gov === "monarchy" ? 1.05 : 1) * (1 + ag.share) * (S.pen > 0 ? 0.9 : 1) * (S.war && S.war.mil ? 1 - Math.min(.5, S.war.mil / Math.max(1, S.pop) * .8) : 1) * (at === "party" ? 0.85 : at === "rest" ? 0.6 : 1);
     const spend = gross * 0.02 * (S.bud.safety + S.bud.health + S.bud.edu) / 100;
     const net = gross - upkeepBase - spend;
     S.money = Math.max(0, S.money + net * dt);
@@ -361,7 +365,7 @@
     S.pop = clamp(S.pop, 0, MAXPOP); if (S.pop > S.peak) S.peak = S.pop;
     if (S.hol > 0) S.hol = Math.max(0, S.hol - dt); if (S.cool > 0) S.cool = Math.max(0, S.cool - dt);
     S.t += dt;
-    calc = { h, hunger, net, gross, cap, polPen, appr, spend };
+    calc = { h, hunger, net, gross, cap, polPen, appr, spend, emp, jam, pol: law("clean") ? polR * 0.4 : polR };
     if (S.pen > 0) S.pen = Math.max(0, S.pen - dt);
     if (S.gov) {
       const G = GOVS[S.gov];
@@ -491,8 +495,10 @@
     });
   }
   const NEEDS = [["food", "Food"], ["water", "Water"], ["power", "Power"], ["fun", "Fun"], ["health", "Health"], ["safety", "Safety"], ["nature", "Nature"], ["transport", "Travel"], ["shops", "Shops"], ["vacation", "Vacation"], ["education", "School"], ["special", "Wonders"]];
-  function buildNeeds() { $("needs").innerHTML = NEEDS.map(n => '<div class="need"><span style="display:flex;gap:4px;align-items:center">' + icon(n[0], CATS[CI[n[0]]].col, 14) + n[1] + '</span><div class="meter"><i id="nd-' + n[0] + '"></i></div><span id="np-' + n[0] + '"></span></div>').join("") + '<p class="note" id="polnote"></p>'; }
-  function updateNeeds() { NEEDS.forEach(n => { const v = Math.round(100 * (cov[n[0]] === undefined ? 1 : cov[n[0]])), e = $("nd-" + n[0]); if (!e) return; e.style.width = v + "%"; e.style.background = v < 40 ? "#ff7a6a" : v < 80 ? "#ffd54f" : "#5fd4a0"; $("np-" + n[0]).textContent = v + "%"; }); $("polnote").textContent = calc.polPen > 1 ? "Factory smoke is making people sad. Add nature buildings." : ""; }
+  function buildNeeds() { $("needs").innerHTML = NEEDS.map(n => '<div class="need"><span style="display:flex;gap:4px;align-items:center">' + icon(n[0], CATS[CI[n[0]]].col, 14) + n[1] + '</span><div class="meter"><i id="nd-' + n[0] + '"></i></div><span id="np-' + n[0] + '"></span></div>').join("") + '<h3 style="margin:8px 0 2px;font-size:12px;letter-spacing:1px;color:#9fc4e8">REAL LIFE</h3>' + REAL.map(n => '<div class="need"><span>' + n[1] + '</span><div class="meter"><i id="nr-' + n[0] + '"></i></div><span id="rp-' + n[0] + '"></span></div>').join("") + '<p class="note" id="polnote"></p>'; }
+  const REAL = [["emp", "Jobs", false], ["jam", "Traffic jam", true], ["pol", "Smog", true]];
+  function updateNeeds() { NEEDS.forEach(n => { const v = Math.round(100 * (cov[n[0]] === undefined ? 1 : cov[n[0]])), e = $("nd-" + n[0]); if (!e) return; e.style.width = v + "%"; e.style.background = v < 40 ? "#ff7a6a" : v < 80 ? "#ffd54f" : "#5fd4a0"; $("np-" + n[0]).textContent = v + "%"; }); REAL.forEach(n => { const raw = calc[n[0]] === undefined ? (n[2] ? 0 : 1) : calc[n[0]], v = Math.round(100 * raw), e = $("nr-" + n[0]); if (!e) return; e.style.width = v + "%"; const bad = n[2] ? v : 100 - v; e.style.background = bad > 60 ? "#ff7a6a" : bad > 25 ? "#ffd54f" : "#5fd4a0"; $("rp-" + n[0]).textContent = v + "%"; });
+    $("polnote").textContent = (calc.emp !== undefined && calc.emp < .8 ? "Not enough jobs! Build industry, shops and services. " : "") + (calc.jam > .4 ? "Traffic jams slow your money. Build roads, buses and trains. " : "") + (calc.polPen > 1 ? "Smoke is making people sad. Add nature buildings." : ""); }
 
   function topbar() {
     const t = $("top");
@@ -513,7 +519,7 @@
     $("work").onclick = () => { const g = Math.max(10, (calc.gross || 0) * 4); S.money += g; say("You collected " + fmt(g) + " in taxes."); };
     $("hol").onclick = () => { if (S.hol > 0 || S.cool > 0 || S.pop < 1) return; S.hol = 30; S.cool = law("holiday") ? 60 : 120; banner("Holiday! Everyone is on vacation. Happiness +20 for 30 seconds, less money.", 4000); say("Holiday started."); };
   }
-  function actionsUpdate() { const b = $("hol"); if (!b) return; b.disabled = S.hol > 0 || S.cool > 0 || S.pop < 1; b.textContent = S.hol > 0 ? "On holiday " + Math.ceil(S.hol) + "s" : S.cool > 0 ? "Holiday ready in " + Math.ceil(S.cool) + "s" : "Holiday (vacation time)"; $("hint").textContent = "Homes make room for people. Food, water and power keep them alive and happy. Fun, health, safety, nature and vacation spots make them happier. Happy people pay more taxes. Reach 100 billion people!"; }
+  function actionsUpdate() { const b = $("hol"); if (!b) return; b.disabled = S.hol > 0 || S.cool > 0 || S.pop < 1; b.textContent = S.hol > 0 ? "On holiday " + Math.ceil(S.hol) + "s" : S.cool > 0 ? "Holiday ready in " + Math.ceil(S.cool) + "s" : "Holiday (vacation time)"; $("hint").textContent = "Real life: people need jobs, traffic jams slow your money and smoke makes the air dirty. Homes make room for people. Food, water and power keep them alive and happy. Fun, health, safety, nature and vacation spots make them happier. Happy people pay more taxes. Reach 100 billion people!"; }
 
   // ---------- start ----------
   load(); growWorld(); recalc(); buildActions(); renderCats(); renderQty(); renderList(); buildNeeds(); buildWar(); buildGov(); buildLaws(); CBView.init({ cv, COLS, ROWS,  CATS, ITEMS, S: () => S, calc: () => calc, cov: () => cov, hol: () => { const h = activeHol(); return h ? h.n : S.hol > 0 ? "Holiday" : ""; }, onHover, onPick }); buildLand(); buildHols(); buildBiz(); buildTv(); buildIdeas(); buildSfx(); step(0); topbar();
