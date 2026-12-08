@@ -569,7 +569,7 @@ function levelUpElite() {
   // The level-up itself doubles as a real heal (added to current HP, not a full refill you have
   // to earn back) rather than just quietly raising a cap you won't notice until you're hurt.
   const oldMax = applyPlayerMaxHealthChange();
-  showNotif(`🆙 Robot Level ${eliteLevel}! Robots are bigger and stronger now — but worth more too. You're stronger too: +${playerMaxHealth-oldMax} Max HP, +${Math.round((playerLevelDamageMult()-1)*100)}% damage!`);
+  showNotif(`🆙 Level ${eliteLevel}! Pick an upgrade: Strength, Speed or Regeneration.`); if (window.exupOpen) exupOpen();
   sfx.buy();
   saveCurrentUser();
   renderQuestsPanel();
@@ -606,7 +606,7 @@ function levelUpEliteMax() {
   playerMaxHealth = computePlayerMaxHealth();
   playerHealth += playerMaxHealth - oldMax;
   updateHealthBar();
-  showNotif(`🆙 Maxed out! Robot Level ${startLevel} → ${eliteLevel} (+${levelsGained}), spent ${Math.floor(startCoins - eliteCoins).toLocaleString()} 💎! +${playerMaxHealth-oldMax} Max HP, +${Math.round((playerLevelDamageMult()-1)*100)}% damage!`);
+  showNotif(`🆙 Maxed out! Robot Level ${startLevel} → ${eliteLevel} (+${levelsGained}), spent ${Math.floor(startCoins - eliteCoins).toLocaleString()} 💎! Pick ${levelsGained} upgrade${levelsGained===1?'':'s'}!`); if (window.exupOpen) exupOpen();
   sfx.buy();
   saveCurrentUser();
   renderQuestsPanel();

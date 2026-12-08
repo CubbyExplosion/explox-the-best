@@ -95,7 +95,7 @@ function setupControls(){
     // fire if a gun's equipped (tryFireGun(), game-zones.js), matching "add a scope so you can
     // shoot" (user's own ask): aim (right-click, below) then click to fire, same as any real FPS.
     if (!isPointerLocked) { renderer.domElement.requestPointerLock(); return; }
-    tryFireGun();
+    if (isGunEquipped()) tryFireGun(); // no gun: the left click already attacked/interacted on mousedown below
   });
   // Right-click backs out of a throw-aim without releasing it (Escape does the same, above).
   // Otherwise, while a gun is equipped, right-click is now Scope/ADS (startGunScope(), game-
@@ -106,9 +106,12 @@ function setupControls(){
   });
   renderer.domElement.addEventListener('mousedown',e=>{
     if (e.button === 2 && isPointerLocked && isGunEquipped() && !aimingThrow) { e.preventDefault(); startGunScope(); }
+    // his ask: "attack and interact with click" - left click works like the E key (hold to charge a hit)
+    if (e.button === 0 && isPointerLocked && !isGunEquipped() && !aimingThrow) { window._clickInteract = true; onInteractDown(); }
   });
   document.addEventListener('mouseup',e=>{
     if (e.button === 2) stopGunScope();
+    if (e.button === 0 && window._clickInteract) { window._clickInteract = false; onInteractUp(); }
   });
   document.addEventListener('pointerlockchange',()=>{
     isPointerLocked=document.pointerLockElement===renderer.domElement;
@@ -496,7 +499,7 @@ function animate(){
       const swimMult = inWater ? 0.55 : 1; // real swimming, genuinely slower than running on land
       const tiredMult = tiredness <= 0 ? 0.7 : 1; // real, felt slowdown once exhausted — not just a HUD label
       const addonSpeedMult = (activeAddOns.includes('speedboost')?1.6:1) * (activeAddOns.includes('slowmo')?0.5:1) * carryMult * sickMult * embarrassedMult * swimMult * tiredMult;
-      const step=SPEED*(moveState.run?1.85:1)*addonSpeedMult*dt;
+      const step=(SPEED+(window.exupSpeedBonus?exupSpeedBonus():0))*(moveState.run?1.85:1)*addonSpeedMult*(window.exupWeightMult?exupWeightMult():1)*dt;
       const nx=playerGroup.position.x+dir.x*step;
       const nz=playerGroup.position.z+dir.z*step;
       // Real bug found live: a misplaced collider (e.g. a player-placed Store with no spawn-clearance
@@ -590,8 +593,9 @@ function animate(){
     // fighting it for control of the same frame.
     if (activeCar.def.isJet && jetAutopilotActive) { tickJetAutopilot(dt); } else {
     const CAR_TURN=2.2;
-    if(moveState.d) carYaw+=CAR_TURN*dt;
-    if(moveState.a) carYaw-=CAR_TURN*dt;
+    // his ask: "for steering make d right and a left" (a bigger yaw turns left, see fwd/right in the walk code)
+    if(moveState.d) carYaw-=CAR_TURN*dt;
+    if(moveState.a) carYaw+=CAR_TURN*dt;
     if(moveState.w||moveState.s){
       // User's own ask, right after the new jet tiers: "make a speed bost" — a real, free
       // afterburner for jets, not another purchasable item like the existing Nitro Boost above.
@@ -877,6 +881,7 @@ function animate(){
     bg.group.position.y = playerGroup.position.y;
     bg.group.rotation.y += (yaw - bg.group.rotation.y) * followLerp;
   });
+  if (window.exguardsTick) exguardsTick(dt); // guards your size, running, riding in your car; spinning wheels
 
   // Camera — skipped entirely while a Cab ride or a flight is flying its own camera path through
   // the real scene (game-transit.js, startCabRide()/startFlightAnim()); this per-frame follow
@@ -922,6 +927,7 @@ function animate(){
   // NPC movement
   const shoppersToRemove = [];
   npcs.forEach((npc,ni)=>{
+    if(window.exupNpcAngry && exupNpcAngry(npc, dt, ni)) return; // hit NPCs chase you and fight back
     if(npc.seated){ if(npc.tag) npc.tag.lookAt(camera.position); return; } // seated NPCs stay put in their chair
     if(npc.waitTime>0){npc.waitTime-=dt;return;}
     const tgt=npc.patrol[npc.patrolIdx];

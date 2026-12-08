@@ -988,6 +988,7 @@ function chopTree(tree) {
     showNotif(`🌳 This tree is down — regrowing in ${secsLeft}s`);
     return;
   }
+  if (window.exupBagFull && exupBagFull(1)) return; // bag full: no more wood
   tree.hp--;
   triggerSwing();
   sfx.chop();

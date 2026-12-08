@@ -2029,7 +2029,8 @@ function attackNPC(npc) {
   // A President is a real fight, not a pushover — this is the whole reason "try" and "actually
   // kill" are different outcomes: Bodyguards below add even more real risk on top of this. The
   // King only ever reaches this line once his whole army is down, per the early-return above.
-  if(npc.combatHp === undefined) npc.combatHp = npc.combatMaxHp = isKing ? 500 : isPresident ? 80 : isRoyalGuard ? 55 : npc.job ? 30 : (isCop ? 60 : 40);
+  if(npc.combatHp === undefined) npc.combatHp = npc.combatMaxHp = isKing ? 500 : 100;
+  npc.angryUntil = performance.now() + 25000; npc.seated = false;
 
   const dmg = getWeaponDamage();
   npc.combatHp -= dmg;
