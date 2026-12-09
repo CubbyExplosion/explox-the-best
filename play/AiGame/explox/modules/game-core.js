@@ -1611,7 +1611,18 @@ function deleteAccount(name) {
   if (serverMode === 'online') { showBigMsg("🔒 Online accounts can't be deleted — they might not be yours!"); return; }
   pendingDeleteAccountName = name;
   document.getElementById('deleteConfirmName').textContent = name;
+  // His rule (2026-12-09): "pass code required for deletion" - you must type the account's password
+  const pwIn = document.getElementById('deleteConfirmPw'), err = document.getElementById('deleteConfirmErr');
+  if (pwIn) { pwIn.value = ''; pwIn.placeholder = getPw(name) ? 'Type the password of "' + name + '"' : 'No password yet: type the name "' + name + '"'; }
+  if (err) err.textContent = '';
   document.getElementById('deleteConfirmModal').style.display = 'flex';
+  if (pwIn) setTimeout(() => pwIn.focus(), 50);
+}
+function deletePasswordOk(name, entered) {
+  if (!entered) return false;
+  const stored = getPw(name);
+  if (!stored) return entered === name;
+  return hashPassword(entered) === stored || entered === stored;
 }
 function cancelDeleteAccount() {
   pendingDeleteAccountName = null;
@@ -1619,6 +1630,13 @@ function cancelDeleteAccount() {
 }
 function confirmDeleteAccount() {
   const name = pendingDeleteAccountName;
+  const pwIn = document.getElementById('deleteConfirmPw'), err = document.getElementById('deleteConfirmErr');
+  if (name && !deletePasswordOk(name, pwIn ? pwIn.value : '')) {
+    if (err) err.textContent = (pwIn && pwIn.value) ? 'Wrong password. The account was NOT deleted.' : 'Type the password to delete this account.';
+    if (pwIn) { pwIn.value = ''; pwIn.focus(); }
+    return;
+  }
+  if (pwIn) pwIn.value = '';
   document.getElementById('deleteConfirmModal').style.display = 'none';
   pendingDeleteAccountName = null;
   if (!name) return;
