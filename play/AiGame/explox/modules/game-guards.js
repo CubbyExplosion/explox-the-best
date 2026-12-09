@@ -54,6 +54,7 @@
   }
 
   // called every frame from the game loop, right after the normal follow code (game-controls.js)
+  const GUARD_BACK = 5.5, GUARD_MIN = 4; // how far your bodyguards stay from you
   window.exguardsTick = function (dt) {
     measureT -= dt; if (measureT <= 0) { measureT = 1.5; measurePlayer(); }
     const sc = exguardScale(), driving = typeof inCar !== "undefined" && inCar && typeof activeCar !== "undefined" && activeCar && activeCar.group;
@@ -70,7 +71,20 @@
         g.scale.setScalar(sc);
         // fell far behind (teleport, interior, just got out of the car): catch up straight away
         if (Math.hypot(g.position.x - playerGroup.position.x, g.position.z - playerGroup.position.z) > 25) {
-          g.position.x = playerGroup.position.x - Math.sin(yaw) * 2.2 + (i - 1) * 1.3; g.position.z = playerGroup.position.z - Math.cos(yaw) * 2.2;
+          g.position.x = playerGroup.position.x - Math.sin(yaw) * GUARD_BACK + (i - 1) * 3.2; g.position.z = playerGroup.position.z - Math.cos(yaw) * GUARD_BACK;
+        }
+        // His ask: "make them stay a distance away from you". The normal follow code pulls them to
+        // 2.2 behind you; ignore that and walk to our own spot further back, never closer than GUARD_MIN.
+        else if (u.lastX !== undefined) {
+          g.position.x = u.lastX; g.position.z = u.lastZ;
+          const n = bodyguards.length, spread = (i - (n - 1) / 2) * 3.2;
+          const tx = playerGroup.position.x - Math.sin(yaw) * GUARD_BACK + Math.cos(yaw) * spread;
+          const tz = playerGroup.position.z - Math.cos(yaw) * GUARD_BACK - Math.sin(yaw) * spread;
+          const k = Math.min(1, dt * 2.5);
+          g.position.x += (tx - g.position.x) * k; g.position.z += (tz - g.position.z) * k;
+          const dx = g.position.x - playerGroup.position.x, dz = g.position.z - playerGroup.position.z, d = Math.hypot(dx, dz);
+          if (d < GUARD_MIN) { const f = d > 0.01 ? GUARD_MIN / d : 0; if (f) { g.position.x = playerGroup.position.x + dx * f; g.position.z = playerGroup.position.z + dz * f; } else { g.position.x = tx; g.position.z = tz; } }
+          g.rotation.y = Math.atan2(playerGroup.position.x - g.position.x, playerGroup.position.z - g.position.z) * 0.3 + yaw * 0.7;
         }
         const sp = Math.hypot(g.position.x - lx, g.position.z - lz) / Math.max(dt, 1e-3);
         if (u.legs) {
@@ -108,7 +122,7 @@
     if (Math.abs(fwd) < 1e-4 || Math.abs(fwd) > 20) return;
     wheelsOf(car).forEach(w => { w.m.rotation.x += fwd / w.r; });
   }
-  window.exguardsInternals = { seatsFor, wheelsOf, spinWheels, measurePlayer, playerHeight: () => playerH };
+  window.exguardsInternals = { GUARD_MIN, GUARD_BACK, seatsFor, wheelsOf, spinWheels, measurePlayer, playerHeight: () => playerH };
 
   // rebuild already-hired guards with the new mesh once the world exists
   (function rebuild() {
