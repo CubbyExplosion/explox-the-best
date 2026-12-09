@@ -138,6 +138,30 @@ window.runExploxTests = async function () {
       for (let q = 0; q < 30; q++) exguardsTick(1 / 60);
       ok("bodyguards stay a distance away from you", Math.hypot(g0.position.x - playerGroup.position.x, g0.position.z - playerGroup.position.z) >= exguardsInternals.GUARD_MIN - 0.01);
     }
+    // ---- bodyguard health + damage ----
+    const GH = exguardHp, fake = { name: "T", hp: GH.GUARD_HP, group: null };
+    ok("bodyguards have 50 HP", GH.GUARD_HP === 50);
+    GH.hurtGuard(fake, 8); ok("enemies hurt bodyguards", fake.hp === 42);
+    GH.hurtGuard(fake, 100); ok("a guard at 0 HP is knocked out for a while", fake.hp === 0 && fake.koUntil > performance.now());
+    ok("knocked out guards can't be hurt more", GH.hurtGuard(fake, 5) === false);
+    let hitMult = null; const _lch = window.landCompanionHit; window.landCompanionHit = (t, m) => { hitMult = m; };
+    const _gct = window.getCompanionCombatTarget; window.getCompanionCombatTarget = () => ({ type: "killer", ref: {} });
+    const bgs0 = bodyguards.slice(); bodyguards.length = 0; bodyguards.push({ name: "T", hp: 50, _attackTimer: 99, group: null });
+    tickBodyguards(0.1); const realDmg = Math.max(1, Math.round(getWeaponDamage() * hitMult));
+    bodyguards[0].hp = 0; bodyguards[0]._attackTimer = 99; hitMult = null; tickBodyguards(0.1);
+    ok("knocked out guards don't attack", hitMult === null);
+    bodyguards.length = 0; bgs0.forEach(x => bodyguards.push(x)); window.landCompanionHit = _lch; window.getCompanionCombatTarget = _gct;
+    ok("bodyguards hit for 10 damage", realDmg === 10, realDmg);
+    ok("bodyguards run at normal speed (no speed upgrades)", exguardsInternals.GUARD_SPEED === 8 * 1.85);
+    const lvl0 = bodyguards.map(x => x.level); bodyguards.forEach(x => levelUpBodyguard(x.id));
+    ok("bodyguards don't get upgrades", bodyguards.every((x, i) => x.level === lvl0[i]));
+    if (bodyguards.length) {
+      const bg = bodyguards[0], g = bg.group, hp0 = bg.hp; bg.hp = 50; bg._hurtT = 0;
+      const fk = { alive: true, revealed: false, get x() { return g.position.x + 1; }, set x(v) { }, get z() { return g.position.z; }, set z(v) { } };
+      killers.push(fk); for (let q = 0; q < 80; q++) exguardsTick(1 / 60); killers.splice(killers.indexOf(fk), 1);
+      ok("an enemy next to a guard hurts it in the game loop", bg.hp === 50 - 8, bg.hp);
+      bg.hp = hp0 == null ? 50 : hp0;
+    }
     // ---- wheels + car seats ----
     const car = new THREE.Group(); const body = new THREE.Mesh(new THREE.BoxGeometry(2, 1.2, 4), mat(0xff0000)); body.position.y = 0.8; car.add(body);
     const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.4, 10), mat(0x111111)); wh.rotation.z = Math.PI / 2; wh.position.set(1, 0.5, 1.4); car.add(wh);

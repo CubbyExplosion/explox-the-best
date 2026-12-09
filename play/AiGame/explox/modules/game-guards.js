@@ -54,7 +54,7 @@
   }
 
   // called every frame from the game loop, right after the normal follow code (game-controls.js)
-  const GUARD_BACK = 5.5, GUARD_MIN = 4; // how far your bodyguards stay from you
+  const GUARD_BACK = 5.5, GUARD_MIN = 4, GUARD_SPEED = 8 * 1.85; // normal running speed, no upgrades // how far your bodyguards stay from you
   window.exguardsTick = function (dt) {
     measureT -= dt; if (measureT <= 0) { measureT = 1.5; measurePlayer(); }
     const sc = exguardScale(), driving = typeof inCar !== "undefined" && inCar && typeof activeCar !== "undefined" && activeCar && activeCar.group;
@@ -70,7 +70,7 @@
       } else {
         g.scale.setScalar(sc);
         // fell far behind (teleport, interior, just got out of the car): catch up straight away
-        if (Math.hypot(g.position.x - playerGroup.position.x, g.position.z - playerGroup.position.z) > 25) {
+        if (Math.hypot(g.position.x - playerGroup.position.x, g.position.z - playerGroup.position.z) > 40) {
           g.position.x = playerGroup.position.x - Math.sin(yaw) * GUARD_BACK + (i - 1) * 3.2; g.position.z = playerGroup.position.z - Math.cos(yaw) * GUARD_BACK;
         }
         // His ask: "make them stay a distance away from you". The normal follow code pulls them to
@@ -81,7 +81,9 @@
           const tx = playerGroup.position.x - Math.sin(yaw) * GUARD_BACK + Math.cos(yaw) * spread;
           const tz = playerGroup.position.z - Math.cos(yaw) * GUARD_BACK - Math.sin(yaw) * spread;
           const k = Math.min(1, dt * 2.5);
-          g.position.x += (tx - g.position.x) * k; g.position.z += (tz - g.position.z) * k;
+          let mx = (tx - g.position.x) * k, mz = (tz - g.position.z) * k; const mv = Math.hypot(mx, mz), cap = GUARD_SPEED * dt;
+          if (mv > cap) { mx *= cap / mv; mz *= cap / mv; } // no speed upgrades for guards: they run at normal speed
+          g.position.x += mx; g.position.z += mz;
           const dx = g.position.x - playerGroup.position.x, dz = g.position.z - playerGroup.position.z, d = Math.hypot(dx, dz);
           if (d < GUARD_MIN) { const f = d > 0.01 ? GUARD_MIN / d : 0; if (f) { g.position.x = playerGroup.position.x + dx * f; g.position.z = playerGroup.position.z + dz * f; } else { g.position.x = tx; g.position.z = tz; } }
           g.rotation.y = Math.atan2(playerGroup.position.x - g.position.x, playerGroup.position.z - g.position.z) * 0.3 + yaw * 0.7;
@@ -122,7 +124,7 @@
     if (Math.abs(fwd) < 1e-4 || Math.abs(fwd) > 20) return;
     wheelsOf(car).forEach(w => { w.m.rotation.x += fwd / w.r; });
   }
-  window.exguardsInternals = { GUARD_MIN, GUARD_BACK, seatsFor, wheelsOf, spinWheels, measurePlayer, playerHeight: () => playerH };
+  window.exguardsInternals = { GUARD_MIN, GUARD_BACK, GUARD_SPEED, seatsFor, wheelsOf, spinWheels, measurePlayer, playerHeight: () => playerH };
 
   // rebuild already-hired guards with the new mesh once the world exists
   (function rebuild() {
@@ -130,4 +132,84 @@
     if (bodyguards.some(b => b.group && !b.group.userData.legs) && typeof buildBodyguards === "function") buildBodyguards();
     setTimeout(rebuild, 3000);
   })();
+})();
+
+// ----- bodyguard health + damage (2026-12-09) -----
+// His ask: "your bodyguards have 50 HP and lose it easily, and guards do 10 damage".
+// - every guard has 50 HP; any enemy close to a guard (killers, robbers, demons, robots, angry NPCs)
+//   hits it for 8 every 1.2 seconds, so a guard goes down fast
+// - a guard at 0 HP is knocked out (lies down) and gets back up with full HP after 45 seconds
+// - a health bar floats over each guard; guards always hit for exactly 10
+(function () {
+  "use strict";
+  const GUARD_HP = 50, GUARD_DMG = 10, ENEMY_HIT = 8, ENEMY_EVERY = 1.2, ENEMY_RANGE = 3.5, KO_TIME = 45;
+  function enemiesNear(x, z) {
+    let n = 0; const near = (ex, ez) => Math.hypot(ex - x, ez - z) <= ENEMY_RANGE;
+    try { killers.forEach(k => { if (k.alive && near(k.x, k.z)) n++; }); } catch (e) { }
+    try { rogueRobots.forEach(r => { if (r.alive && near(r.x, r.z)) n++; }); } catch (e) { }
+    try { robots.forEach(r => { if (r.alive && near(r.x, r.z)) n++; }); } catch (e) { }
+    try { const now = performance.now(); npcs.forEach(p => { if (p.angryUntil > now && !p.isDown && p.group && near(p.group.position.x, p.group.position.z)) n++; }); } catch (e) { }
+    return n;
+  }
+  function bar(bg) {
+    const g = bg.group; if (!g) return null;
+    if (!g.userData.hpBar || g.userData.hpBar.parent !== g) {
+      const b = new THREE.Group(), mk = c => new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.1), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, depthTest: false }));
+      const back = mk(0x330000), fill = mk(0x44dd44); fill.position.z = 0.001; fill.renderOrder = 2; back.renderOrder = 1;
+      b.add(back); b.add(fill); b.position.y = 2.35; b.userData.fill = fill; g.add(b); g.userData.hpBar = b;
+    }
+    return g.userData.hpBar;
+  }
+  function setBar(bg) {
+    const b = bar(bg); if (!b) return;
+    const f = Math.max(0, bg.hp) / GUARD_HP; b.userData.fill.scale.x = Math.max(0.001, f); b.userData.fill.position.x = -(1 - f) * 0.4;
+    b.userData.fill.material.color.setHex(f > 0.5 ? 0x44dd44 : f > 0.25 ? 0xffcc33 : 0xff4444);
+    b.visible = bg.hp > 0;
+    try { b.quaternion.copy(camera.quaternion); b.quaternion.premultiply(bg.group.quaternion.clone().invert()); } catch (e) { } // face the camera
+  }
+  function hurtGuard(bg, dmg) {
+    if (!(bg.hp > 0)) return false;
+    bg.hp = Math.max(0, bg.hp - dmg);
+    if (bg.hp <= 0) { bg.koUntil = performance.now() + KO_TIME * 1000; if (typeof showNotif === "function") showNotif("💂 " + bg.name + " got knocked out! Back in " + KO_TIME + " seconds."); }
+    setBar(bg); return true;
+  }
+  window.exguardHurt = hurtGuard;
+  const _tick = window.exguardsTick;
+  window.exguardsTick = function (dt) {
+    if (typeof bodyguards === "undefined") return _tick(dt);
+    const now = performance.now();
+    bodyguards.forEach(bg => {
+      if (bg.hp == null) bg.hp = GUARD_HP;
+      if (bg.hp <= 0 && bg.koUntil && now >= bg.koUntil) { bg.hp = GUARD_HP; bg.koUntil = 0; if (bg.group) bg.group.rotation.z = 0; if (typeof showNotif === "function") showNotif("💂 " + bg.name + " is back up!"); }
+      const g = bg.group; if (g && bg.hp <= 0) { g.userData.koX = g.userData.koX ?? g.position.x; g.userData.koZ = g.userData.koZ ?? g.position.z; }
+    });
+    _tick(dt);
+    const driving = typeof inCar !== "undefined" && inCar;
+    bodyguards.forEach(bg => {
+      const g = bg.group; if (!g) return;
+      if (bg.hp <= 0) { // knocked out: lie still where they fell
+        if (driving) g.visible = false; else { g.visible = true; g.position.x = g.userData.koX; g.position.z = g.userData.koZ; g.rotation.z = Math.PI / 2; g.position.y = (typeof groundHeightAt === "function" ? groundHeightAt(g.position.x, g.position.z) : 0) + 0.35; }
+        g.userData.lastX = g.position.x; g.userData.lastZ = g.position.z;
+      } else {
+        delete g.userData.koX; delete g.userData.koZ; g.rotation.z = 0;
+        if (!driving) { bg._hurtT = (bg._hurtT || 0) + dt; if (bg._hurtT >= ENEMY_EVERY) { bg._hurtT = 0; const n = enemiesNear(g.position.x, g.position.z); if (n) hurtGuard(bg, ENEMY_HIT * n); } }
+      }
+      setBar(bg);
+    });
+  };
+  // guards hit for exactly 10, and knocked-out guards don't fight
+  window.tickBodyguards = function (dt) {
+    if (!bodyguards.length) return;
+    const target = getCompanionCombatTarget(); if (!target) return;
+    bodyguards.forEach(bg => {
+      if (bg.hp != null && bg.hp <= 0) return;
+      bg._attackTimer = (bg._attackTimer || 0) + dt;
+      if (bg._attackTimer < BODYGUARD_ATTACK_INTERVAL) return;
+      bg._attackTimer = 0;
+      const base = target.type === "robot" ? getRobotDamage() : getWeaponDamage();
+      landCompanionHit(target, GUARD_DMG / Math.max(1, base), "💂 " + bg.name);
+    });
+  };
+  window.levelUpBodyguard = function () { if (typeof showNotif === "function") showNotif("Bodyguards don't get upgrades."); };
+  window.exguardHp = { GUARD_HP, GUARD_DMG, enemiesNear, hurtGuard };
 })();

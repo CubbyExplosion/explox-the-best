@@ -909,15 +909,14 @@ function renderAddOnsPanel() {
   items.appendChild(bgHeader);
   const bgIntro = document.createElement('div'); bgIntro.className='shopItem';
   bgIntro.innerHTML = `<div class="siName">💂 Hired Muscle</div>
-    <div style="color:#aaa;font-size:11px;margin:4px 0;">Follow you and help fight whatever you're fighting. Hire up to ${BODYGUARD_MAX_COUNT} with 💎 Elite Coins, then level each one up to ${BODYGUARD_MAX_LEVEL}.</div>`;
+    <div style="color:#aaa;font-size:11px;margin:4px 0;">Follow you and help fight whatever you're fighting. Hire up to ${BODYGUARD_MAX_COUNT} with 💎 Elite Coins. Each has 50 HP and hits for 10. Bodyguards don't get upgrades.</div>`;
   items.appendChild(bgIntro);
   bodyguards.forEach(bg => {
-    const maxed = bg.level >= BODYGUARD_MAX_LEVEL;
-    const cost = maxed ? 0 : BODYGUARD_LEVEL_UP_COST[bg.level-1];
+    // His rule (2026-12-09): no upgrades for bodyguards. 50 HP, 10 damage (game-guards.js).
     const d = document.createElement('div'); d.className='shopItem';
-    d.innerHTML = `<div class="siName">💂 ${bg.name} — Level ${bg.level}${maxed?' (MAX)':''}</div>
-      <div class="siCost">${maxed ? '⭐ Max Level' : `💎 ${cost.toLocaleString()} to level up`}</div>
-      <button class="shopBtn" onclick="levelUpBodyguard('${bg.id}')" ${(maxed || eliteCoins<cost)?'disabled':''}>${maxed?'Maxed':'Level Up'}</button>`;
+    const hp = bg.hp == null ? 50 : Math.max(0, Math.round(bg.hp));
+    d.innerHTML = `<div class="siName">💂 ${bg.name}</div>
+      <div class="siCost">${hp > 0 ? 'HP ' + hp + ' / 50' : 'Knocked out, getting back up soon'} | 10 damage</div>`;
     items.appendChild(d);
   });
   if (bodyguards.length < BODYGUARD_MAX_COUNT) {
