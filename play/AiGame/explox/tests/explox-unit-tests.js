@@ -126,47 +126,59 @@ window.runExploxTests = async function () {
     if (npc) { const keep = { hp: npc.combatHp, max: npc.combatMaxHp }; delete npc.combatHp; playerGroup.position.set(npc.group.position.x + 1, 0, npc.group.position.z); attackNPC(npc);
       ok("NPCs have 100 HP", npc.combatMaxHp === 100, npc.combatMaxHp); ok("hit NPC gets angry and fights back", npc.angryUntil > 0);
       npc.angryUntil = 0; npc.combatHp = keep.hp; npc.combatMaxHp = keep.max; if (keep.hp === undefined) { delete npc.combatHp; delete npc.combatMaxHp; } }
-    // ---- bodyguards ----
-    const gm = buildBodyguardMesh(0, 0);
-    ok("bodyguards have legs and arms that move", gm.userData.legs && gm.userData.legs.length === 2 && gm.userData.arms.length === 2);
-    exguardsInternals.measurePlayer(); const s = exguardScale();
-    gm.scale.setScalar(s); const gb = new THREE.Box3().setFromObject(gm), ph = exguardsInternals.playerHeight();
-    ok("bodyguards are your size", ph > 1 && near(gb.max.y - gb.min.y, ph, 0.15), (gb.max.y - gb.min.y).toFixed(2) + " vs " + ph.toFixed(2));
-    scene.remove(gm);
-    if (bodyguards.length) {
-      const g0 = bodyguards[0].group; g0.position.copy(playerGroup.position); g0.userData.lastX = playerGroup.position.x + 0.5; g0.userData.lastZ = playerGroup.position.z;
-      for (let q = 0; q < 30; q++) exguardsTick(1 / 60);
-      ok("bodyguards stay a distance away from you", Math.hypot(g0.position.x - playerGroup.position.x, g0.position.z - playerGroup.position.z) >= exguardsInternals.GUARD_MIN - 0.01);
-    }
-    // ---- bodyguard health + damage ----
-    const GH = exguardHp, fake = { name: "T", hp: GH.GUARD_HP, group: null };
-    ok("bodyguards have 50 HP", GH.GUARD_HP === 50);
-    GH.hurtGuard(fake, 8); ok("enemies hurt bodyguards", fake.hp === 42);
-    GH.hurtGuard(fake, 100); ok("a guard at 0 HP is knocked out for a while", fake.hp === 0 && fake.koUntil > performance.now());
-    ok("knocked out guards can't be hurt more", GH.hurtGuard(fake, 5) === false);
-    let hitMult = null; const _lch = window.landCompanionHit; window.landCompanionHit = (t, m) => { hitMult = m; };
-    const _gct = window.getCompanionCombatTarget; window.getCompanionCombatTarget = () => ({ type: "killer", ref: {} });
-    const bgs0 = bodyguards.slice(); bodyguards.length = 0; bodyguards.push({ name: "T", hp: 50, _attackTimer: 99, group: null });
-    tickBodyguards(0.1); const realDmg = Math.max(1, Math.round(getWeaponDamage() * hitMult));
-    bodyguards[0].hp = 0; bodyguards[0]._attackTimer = 99; hitMult = null; tickBodyguards(0.1);
-    ok("knocked out guards don't attack", hitMult === null);
-    bodyguards.length = 0; bgs0.forEach(x => bodyguards.push(x)); window.landCompanionHit = _lch; window.getCompanionCombatTarget = _gct;
-    ok("bodyguards hit for 10 damage", realDmg === 10, realDmg);
-    ok("bodyguards run at normal speed (no speed upgrades)", exguardsInternals.GUARD_SPEED === 8 * 1.85);
-    const lvl0 = bodyguards.map(x => x.level); bodyguards.forEach(x => levelUpBodyguard(x.id));
-    ok("bodyguards don't get upgrades", bodyguards.every((x, i) => x.level === lvl0[i]));
-    if (bodyguards.length) {
-      const bg = bodyguards[0], g = bg.group, hp0 = bg.hp; bg.hp = 50; bg._hurtT = 0;
-      const fk = { alive: true, revealed: false, get x() { return g.position.x + 1; }, set x(v) { }, get z() { return g.position.z; }, set z(v) { } };
-      killers.push(fk); for (let q = 0; q < 80; q++) exguardsTick(1 / 60); killers.splice(killers.indexOf(fk), 1);
-      ok("an enemy next to a guard hurts it in the game loop", bg.hp === 50 - 8, bg.hp);
-      bg.hp = hp0 == null ? 50 : hp0;
-    }
+    // ---- bodyguards are gone, helpers replace them ----
+    ok("bodyguards are removed", bodyguards.length === 0);
+    const HX = exhelpersInternals, hx_hs0 = window.exhelpers.slice(), hx_sip0 = sipDollars, hx_bank0 = bankBalance, hx_wood0 = woodCount, hx_ow0 = ownedWeapons.slice(), hx_trees0 = WOOD_TREES.slice();
+    window.exhelpers = []; window.confirm = () => true; const hx_k = killers.splice(0), hx_r = rogueRobots.splice(0), hx_b = robots.splice(0); // real enemies out of the way for these tests
+    sipDollars = 5000; ok("can't buy a helper without 10,000 S.I.P.", exhelperBuy() === false && exhelpers.length === 0);
+    sipDollars = 25000; ok("buying a helper works", exhelperBuy() === true && exhelpers.length === 1);
+    ok("a helper costs 10,000 S.I.P.", sipDollars === 15000 && HX.COST === 10000, sipDollars);
+    ok("helpers start in Protect mode with 50 HP", exhelpers[0].mode === "protect" && exhelpers[0].hp === 50);
+    sipDollars = 100000; for (let q = 0; q < 6; q++) exhelperBuy(); ok("you can have at most 5 helpers", exhelpers.length === HX.MAX && HX.MAX === 5);
+    const hx_h1 = exhelpers[0], hx_h2 = exhelpers[1];
+    exhelperMode(hx_h1.id, "hunt"); ok("a helper's job can be changed", hx_h1.mode === "hunt"); exhelperMode(hx_h1.id, "bogus"); ok("a bad job is refused", hx_h1.mode === "hunt");
+    ok("a weapon you don't own is refused", exhelperWeapon(hx_h1.id, "sword") === false || ownedWeapons.includes("sword"));
+    if (!ownedWeapons.includes("sword")) ownedWeapons.push("sword");
+    ok("you can give a helper a weapon you own", exhelperWeapon(hx_h1.id, "sword") === true && hx_h1.weapon === "sword");
+    ok("helper damage is its weapon's damage", HX.dmgFor(hx_h1, "killer") === WEAPON_DAMAGE.sword && HX.dmgFor(hx_h2, "killer") === WEAPON_DAMAGE.none);
+    // hitting an enemy
+    const hx_fk = { alive: true, revealed: true, hp: 100, maxHp: 100, x: 9999, z: 9999 };
+    HX.hitEnemy(hx_h1, { type: "killer", ref: hx_fk }); ok("a helper hurts an enemy with its weapon", hx_fk.hp === 100 - WEAPON_DAMAGE.sword, hx_fk.hp);
+    ok("hired hit-men are not attacked by helpers", (() => { const hm = { alive: true, revealed: true, hitTargetType: "robot", x: 1, z: 1 }; killers.push(hm); const r = HX.enemies().every(e => e.ref !== hm); killers.splice(killers.indexOf(hm), 1); return r; })());
+    // chopping wood
+    const hx_mk = () => ({ x: 5000, z: 5000, hp: 3, maxHp: 3, fallen: false, baseY: 2.5, groundY: 0, trunk: { scale: { y: 1 }, position: { y: 0 } }, canopy: { visible: true } });
+    const hx_tr = hx_mk(); woodCount = 0; ok("a helper chop gives 1 wood", HX.chop(hx_h1, hx_tr) === true && woodCount === 1 && hx_tr.hp === 2);
+    HX.chop(hx_h1, hx_tr); HX.chop(hx_h1, hx_tr); ok("the chop that fells a tree gives 3 wood, same as you", woodCount === 5 && hx_tr.fallen === true, woodCount);
+    ok("a fallen tree can't be chopped", HX.chop(hx_h1, hx_tr) === false);
+    // wood mode walks to a tree and chops it
+    const hx_tw = hx_mk(); WOOD_TREES.length = 0; WOOD_TREES.push(hx_tw); hx_tw.x = playerGroup.position.x + 20; hx_tw.z = playerGroup.position.z + 20;
+    exhelperMode(hx_h2.id, "wood"); exguardsTick(1 / 60); const hx_hg = hx_h2.group; ok("helpers get a body in the world", !!hx_hg && hx_hg.userData.legs.length === 2);
+    hx_hg.position.set(hx_tw.x - 6, 0, hx_tw.z); woodCount = 0;
+    for (let q = 0; q < 60 * 8 && woodCount < 3; q++) exguardsTick(1 / 30);
+    ok("a Wood helper walks to a tree and chops it", woodCount >= 3 && hx_tw.hp <= 0, woodCount + " wood, tree hp " + hx_tw.hp);
+    WOOD_TREES.length = 0; hx_trees0.forEach(t => WOOD_TREES.push(t));
+    // protect: follows you and hits an enemy that comes near you
+    const hx_h3 = exhelpers[2]; exhelperMode(hx_h3.id, "protect"); exguardsTick(1 / 60); hx_h3.group.position.set(playerGroup.position.x - 3, 0, playerGroup.position.z);
+    const hx_fe = { alive: true, revealed: true, hp: 200, maxHp: 200, x: playerGroup.position.x + 4, z: playerGroup.position.z }; killers.push(hx_fe);
+    for (let q = 0; q < 60 * 4; q++) { hx_fe.x = playerGroup.position.x + 4; hx_fe.z = playerGroup.position.z; exguardsTick(1 / 30); }
+    killers.splice(killers.indexOf(hx_fe), 1); ok("a Protect helper fights an enemy near you", hx_fe.hp < 200, hx_fe.hp);
+    // hunting: goes after an enemy far from you
+    const hx_h4 = exhelpers[3]; hx_h4.hp = 50; hx_h4.koUntil = 0; exhelperMode(hx_h4.id, "hunt"); exguardsTick(1 / 60); hx_h4.group.position.set(playerGroup.position.x - 3, 0, playerGroup.position.z);
+    const hx_fe2 = { alive: true, revealed: true, hp: 200, maxHp: 200, x: playerGroup.position.x + 40, z: playerGroup.position.z }; killers.push(hx_fe2);
+    for (let q = 0; q < 60 * 8 && hx_fe2.hp >= 200; q++) exguardsTick(1 / 30);
+    killers.splice(killers.indexOf(hx_fe2), 1); ok("a Hunt helper runs to an enemy and fights it", hx_fe2.hp < 200, hx_fe2.hp + " h4 dx=" + (hx_h4.group.position.x - playerGroup.position.x).toFixed(1) + " hp=" + hx_h4.hp + " mode=" + hx_h4.mode + " vis=" + hx_h4.group.visible);
+    // getting hurt
+    hx_h3.hp = 50; HX.hurt(hx_h3, 8); ok("enemies hurt helpers", hx_h3.hp === 42); HX.hurt(hx_h3, 500); ok("a helper at 0 HP is knocked out", hx_h3.hp === 0 && hx_h3.koUntil > performance.now());
+    ok("a knocked out helper can't be hurt more", HX.hurt(hx_h3, 5) === false);
+    ok("helper panel builds", (() => { const box = document.createElement("div"); exhelpersRenderPanel(box); return box.textContent.includes("Helpers") && box.querySelectorAll("select").length === exhelpers.length; })());
+    exhelperDismiss(hx_h2.id); ok("you can send a helper away", exhelpers.length === 4 && !exhelpers.includes(hx_h2));
+    exhelpers.forEach(h => { if (h.group) scene.remove(h.group); });
+    window.exhelpers = hx_hs0; sipDollars = hx_sip0; bankBalance = hx_bank0; updateSIP(); woodCount = hx_wood0; updateWood(); ownedWeapons.length = 0; hx_ow0.forEach(x => ownedWeapons.push(x)); delete window.confirm; killers.length = 0; hx_k.forEach(x => killers.push(x)); rogueRobots.length = 0; hx_r.forEach(x => rogueRobots.push(x)); robots.length = 0; hx_b.forEach(x => robots.push(x));
     // ---- wheels + car seats ----
     const car = new THREE.Group(); const body = new THREE.Mesh(new THREE.BoxGeometry(2, 1.2, 4), mat(0xff0000)); body.position.y = 0.8; car.add(body);
     const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.4, 10), mat(0x111111)); wh.rotation.z = Math.PI / 2; wh.position.set(1, 0.5, 1.4); car.add(wh);
     scene.add(car); activeCar = { group: car, def: {} };
-    ok("car has seats for bodyguards", exguardsInternals.seatsFor(car).length === 6);
+    ok("car has seats for passengers", exguardsInternals.seatsFor(car).length === 6);
     exguardsInternals.spinWheels(); car.position.z += 1; exguardsInternals.spinWheels();
     ok("wheels spin when the car moves forward", near(wh.rotation.x, 1 / 0.5, 1e-6), wh.rotation.x);
     car.position.z -= 1; exguardsInternals.spinWheels(); ok("wheels spin back when reversing", near(wh.rotation.x, 0, 1e-6), wh.rotation.x);

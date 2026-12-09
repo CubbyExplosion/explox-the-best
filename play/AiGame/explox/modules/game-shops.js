@@ -901,31 +901,8 @@ function renderAddOnsPanel() {
     items.appendChild(info);
   }
 
-  // ── Bodyguards section — a real roster (up to BODYGUARD_MAX_COUNT), unlike Buddy's one-forever
-  // slot, since hiring more than one is the whole point of a bodyguard.
-  const bgHeader = document.createElement('div');
-  bgHeader.style.cssText = 'color:#ff9944;font-size:11px;font-weight:bold;letter-spacing:1px;margin-top:14px;';
-  bgHeader.textContent = '💂 BODYGUARDS';
-  items.appendChild(bgHeader);
-  const bgIntro = document.createElement('div'); bgIntro.className='shopItem';
-  bgIntro.innerHTML = `<div class="siName">💂 Hired Muscle</div>
-    <div style="color:#aaa;font-size:11px;margin:4px 0;">Follow you and help fight whatever you're fighting. Hire up to ${BODYGUARD_MAX_COUNT} with 💎 Elite Coins. Each has 50 HP and hits for 10. Bodyguards don't get upgrades.</div>`;
-  items.appendChild(bgIntro);
-  bodyguards.forEach(bg => {
-    // His rule (2026-12-09): no upgrades for bodyguards. 50 HP, 10 damage (game-guards.js).
-    const d = document.createElement('div'); d.className='shopItem';
-    const hp = bg.hp == null ? 50 : Math.max(0, Math.round(bg.hp));
-    d.innerHTML = `<div class="siName">💂 ${bg.name}</div>
-      <div class="siCost">${hp > 0 ? 'HP ' + hp + ' / 50' : 'Knocked out, getting back up soon'} | 10 damage</div>`;
-    items.appendChild(d);
-  });
-  if (bodyguards.length < BODYGUARD_MAX_COUNT) {
-    const hireDiv = document.createElement('div'); hireDiv.className='shopItem';
-    hireDiv.innerHTML = `<div class="siName">💂 Hire a Bodyguard</div>
-      <div class="siCost">💎 ${BODYGUARD_HIRE_COST.toLocaleString()} Elite Coins</div>
-      <button class="shopBtn" onclick="hireBodyguard()" ${eliteCoins<BODYGUARD_HIRE_COST?'disabled':''}>Hire (${bodyguards.length}/${BODYGUARD_MAX_COUNT})</button>`;
-    items.appendChild(hireDiv);
-  }
+  // ── Helpers (they replaced bodyguards) — game-helpers.js
+  if (window.exhelpersRenderPanel) exhelpersRenderPanel(items);
 
   // ── Pro Pilot section — user's own ask: "hire a pro driver for driving my jet." One-time hire,
   // same shape as Buddy (pay once, keep forever) — unlocks a real autopilot for the Super Jet

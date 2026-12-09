@@ -1353,7 +1353,8 @@ function saveCurrentUser() {
     // Only the plain {id,name,level} fields — never the live `group` mesh reference, which isn't
     // serializable. buildBodyguards() (game-shops.js) rebuilds real meshes from this on load,
     // exactly the same "rebuild the visual from saved data" role buildBuddy() already plays.
-    bodyguards: bodyguards.map(b => ({ id:b.id, name:b.name, level:b.level })),
+    bodyguards: [], // bodyguards were replaced by helpers (game-helpers.js)
+    helpers: (window.exhelpers || []).map(h => ({ id:h.id, name:h.name, weapon:h.weapon, mode:h.mode })),
     hiredJetPilot: hiredJetPilot,
     activeAddOns: activeAddOns,
     playTimeSeconds: playTimeSeconds, lastGrowthStageId: lastGrowthStageId, eliteCoins: eliteCoins,
@@ -2004,7 +2005,11 @@ async function doLogin(name) {
   buddyOwned   = !!d.buddyOwned;
   buddySpecies = d.buddySpecies || null;
   buddyName    = d.buddyName || 'Buddy';
-  bodyguards = Array.isArray(d.bodyguards) ? d.bodyguards.map(b => ({ id:b.id, name:b.name, level:b.level, group:null })) : [];
+  // bodyguards are gone: game-helpers.js gives their Elite Coins back once
+  window.exOldBodyguards = Array.isArray(d.bodyguards) ? d.bodyguards.length : 0;
+  bodyguards = [];
+  (window.exhelpers || []).forEach(h => { try { if (h.group) scene.remove(h.group); } catch (e) {} });
+  window.exhelpers = Array.isArray(d.helpers) ? d.helpers.slice(0, 5).map(h => ({ id:h.id, name:h.name, weapon:h.weapon || 'none', mode:h.mode || 'protect', hp:50, koUntil:0, group:null })) : [];
   hiredJetPilot = !!d.hiredJetPilot;
   buddyColors  = d.buddyColors && typeof d.buddyColors === 'object' ? d.buddyColors : { body:'#66ddff', accent:'#ffffff', eye:'#111111' };
   activeAddOns = Array.isArray(d.activeAddOns) ? d.activeAddOns : [];
