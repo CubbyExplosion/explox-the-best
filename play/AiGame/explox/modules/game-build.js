@@ -8,6 +8,9 @@
 // - Trees can be planted anywhere and chopped for wood like the Whispering Woods trees.
 // - Land Plot: place your own piece of land anywhere. Keep the Land item: use it to fly to your
 //   land from anywhere outside, move the land, or choose to spawn there when you start playing.
+// - Materials (2026-12-09): walls/floors come in wood, stone, brick, glass and metal and each needs
+//   500+ material (200+ of each kind). Materials live in the Build Storage (no weight limit):
+//   chop trees (wood), mine rocks in Whispering Woods (stone), collect scrap (metal), 2 stone = 1 brick/glass.
 // Saved with the account (game-core.js saves window.EXBUILD as exBuild).
 (function () {
   "use strict";
@@ -20,9 +23,29 @@
     land: { name: "Land Plot", w: 24, h: 0.2, d: 24, wood: 40, color: 0x4f9a3c, emoji: "🏝️" }
   };
   const ORDER = ["wall_s", "wall_m", "wall_l", "floor", "tree", "land"];
-  const invId = t => "bld_" + t;
-  window.EXBUILD_PIECES = PIECES;
-  window.EXBUILD = window.EXBUILD || { land: null, spawn: false, pieces: [] };
+  const SHAPES = ["wall_s", "wall_m", "wall_l", "floor"]; // these come in every material
+  // His rule (2026-12-09): "a few materials", every wall or floor needs at least 500 material in
+  // total, and every material in a recipe at least 200. Small wall and floor = 500, medium x1.5, big x2.
+  const MATS = {
+    wood: { name: "Wood", color: 0xb98a55, trim: 0x6b4423, main: "wood", second: "stone" },
+    stone: { name: "Stone", color: 0x9a9a9a, trim: 0x6e6e6e, main: "stone", second: "wood" },
+    brick: { name: "Brick", color: 0xb5452f, trim: 0xd8d0c0, main: "brick", second: "stone" },
+    glass: { name: "Glass", color: 0x9fd8ff, trim: 0xcfd6dd, main: "glass", second: "metal", glass: true },
+    metal: { name: "Metal", color: 0x8a95a5, trim: 0x4a5260, main: "metal", second: "wood" }
+  };
+  const MAT_ORDER = ["wood", "stone", "brick", "glass", "metal"];
+  const SIZE_MULT = { wall_s: 1, floor: 1, wall_m: 1.5, wall_l: 2 };
+  function costOf(t, m) {
+    const M = MATS[m || "wood"], k = SIZE_MULT[t] || 1, c = {};
+    c[M.main] = Math.round(300 * k); c[M.second] = (c[M.second] || 0) + Math.round(200 * k);
+    return c;
+  }
+  const isShape = t => SHAPES.indexOf(t) >= 0;
+  const invId = (t, m) => (!m || m === "wood" || !isShape(t)) ? "bld_" + t : "bld_" + t + "_" + m;
+  const itemName = (t, m) => (m && m !== "wood" && isShape(t) ? MATS[m].name + " " : "") + PIECES[t].name;
+  window.EXBUILD_PIECES = PIECES; window.EXBUILD_MATS = MATS;
+  window.EXBUILD = window.EXBUILD || { land: null, spawn: false, pieces: [], store: {} };
+  const store = () => { if (!EXBUILD.store || typeof EXBUILD.store !== "object") EXBUILD.store = {}; MAT_ORDER.forEach(k => { EXBUILD.store[k] = Math.max(0, +EXBUILD.store[k] || 0); }); return EXBUILD.store; };
 
   // ---------- helpers (pure, unit tested) ----------
   const snap = v => Math.round(v * 2) / 2;
@@ -30,9 +53,9 @@
   function footprint(t, r) { const p = PIECES[t], odd = (r & 1) === 1; return { hw: (odd ? p.d : p.w) / 2, hd: (odd ? p.w : p.d) / 2 }; }
   // a spot `dist` in front of a player at (x,z) facing yaw
   function spotAhead(x, z, yaw, dist) { return { x: snap(x + Math.sin(yaw) * dist), z: snap(z + Math.cos(yaw) * dist) }; }
-  function have(t) { try { const it = playerInventory[invId(t)]; return it ? +it.qty || 0 : 0; } catch (e) { return 0; } }
-  function take(t) { const k = invId(t), it = playerInventory[k]; if (!it || it.qty < 1) return false; it.qty--; if (it.qty <= 0) delete playerInventory[k]; return true; }
-  function give(t) { addToInventory(invId(t), PIECES[t].name, PIECES[t].emoji); }
+  function have(t, m) { try { const it = playerInventory[invId(t, m)]; return it ? +it.qty || 0 : 0; } catch (e) { return 0; } }
+  function take(t, m) { const k = invId(t, m), it = playerInventory[k]; if (!it || it.qty < 1) return false; it.qty--; if (it.qty <= 0) delete playerInventory[k]; return true; }
+  function give(t, m) { addToInventory(invId(t, m), itemName(t, m), PIECES[t].emoji); }
   const say = m => { if (typeof showNotif === "function") showNotif(m); };
   const save = () => { if (typeof saveCurrentUser === "function" && typeof currentUser !== "undefined" && currentUser) saveCurrentUser(); if (window.exupUpdate) exupUpdate(); };
   function outdoors() {
@@ -40,15 +63,74 @@
     for (const n of f) { try { if (eval(n)) return false; } catch (e) { } }
     return true;
   }
-  window.exbuildHelpers = { footprint, spotAhead, snap, PIECES };
+  window.exbuildHelpers = { footprint, spotAhead, snap, PIECES, MATS, costOf };
 
   // ---------- crafting ----------
-  function craft(t) {
+  const woodAll = () => store().wood + (+woodCount || 0);
+  function payWood(n) { // storage first, then the wood in your bag
+    const st = store(), a = Math.min(st.wood, n); st.wood -= a; n -= a;
+    if (n > 0) { woodCount -= n; if (typeof updateWood === "function") updateWood(); }
+  }
+  function craft(t, m) {
     const p = PIECES[t]; if (!p) return false;
+    if (isShape(t)) {
+      m = MATS[m] ? m : "wood";
+      const c = costOf(t, m), st = store();
+      const lack = Object.keys(c).filter(k => (k === "wood" ? woodAll() : st[k]) < c[k]);
+      if (lack.length) { say("A " + itemName(t, m) + " needs " + costText(c) + ". Put materials in your Build Storage first."); return false; }
+      Object.keys(c).forEach(k => { if (k === "wood") payWood(c[k]); else st[k] -= c[k]; });
+      give(t, m); say("Crafted a " + itemName(t, m) + "! It is in your bag."); save(); return true;
+    }
     if (t === "land" && (have("land") > 0 || EXBUILD.land)) { say("You already have your Land Plot. Use it to fly there or move it."); return false; }
-    if ((+woodCount || 0) < p.wood) { say("You need " + p.wood + " wood to craft a " + p.name + ". You have " + Math.floor(woodCount) + "."); return false; }
-    woodCount -= p.wood; if (typeof updateWood === "function") updateWood();
+    if (woodAll() < p.wood) { say("You need " + p.wood + " wood to craft a " + p.name + ". You have " + Math.floor(woodAll()) + "."); return false; }
+    payWood(p.wood);
     give(t); say("Crafted a " + p.name + "! It is in your bag."); save(); return true;
+  }
+  const costText = c => Object.keys(c).map(k => c[k] + " " + MATS[k].name.toLowerCase()).join(" + ");
+
+  // ---------- Build Storage (no weight limit) + materials ----------
+  // Your bag only holds 100, so materials go into storage: fill your bag, then "Put in storage".
+  function stoneInBag() { try { const it = playerInventory.mat_stone; return it ? +it.qty || 0 : 0; } catch (e) { return 0; } }
+  function deposit() {
+    const st = store(), w = Math.floor(+woodCount || 0), sc = Math.floor(+scrapMetal || 0), sn = stoneInBag();
+    st.wood += w; woodCount -= w; st.metal += sc; scrapMetal -= sc; st.stone += sn; delete playerInventory.mat_stone;
+    if (typeof updateWood === "function") updateWood(); try { if (typeof updateScrapMetal === "function") updateScrapMetal(); } catch (e) { }
+    say(w + sn + sc ? "Stored " + w + " wood, " + sn + " stone and " + sc + " metal (from scrap)." : "Nothing to store. Chop trees, mine rocks or collect scrap."); save();
+    return w + sn + sc;
+  }
+  // 2 stone -> 1 brick or 1 glass, in storage
+  function convert(to, n) {
+    const st = store(); n = Math.min(n, Math.floor(st.stone / 2)); if (n < 1) { say("You need at least 2 stone in storage."); return 0; }
+    st.stone -= n * 2; st[to] += n; say("Made " + n + " " + MATS[to].name.toLowerCase() + "!"); save(); return n;
+  }
+
+  // ---------- rocks to mine for stone (between the Whispering Woods trees) ----------
+  const ROCKS = [];
+  function buildRocks() {
+    if (ROCKS.length || typeof scene === "undefined" || !scene || typeof WOODS_CENTER === "undefined") return;
+    const mm = c => new THREE.MeshLambertMaterial({ color: c });
+    for (let i = 0; i < 10 && ROCKS.length < 40; i++) for (let j = 0; j < 10 && ROCKS.length < 40; j++) {
+      if ((i + j) % 2) continue;
+      const dx = (i - 5) * 10 + 5, dz = (j - 5) * 10 + 5;
+      if (Math.hypot(dx, dz - 14) < 9 || Math.hypot(dx - 25, dz) < 9) continue; // keep clear of the crafting table and dummy
+      const x = WOODS_CENTER.x + dx, z = WOODS_CENTER.z + dz, gy = groundHeightAt(x, z), g = new THREE.Group();
+      const a = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2, 0), mm(0x8d8d8d)); a.position.y = 0.7; a.scale.set(1.2, 0.8, 1);
+      const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7, 0), mm(0x7a7a7a)); b.position.set(0.9, 0.45, 0.4);
+      g.add(a); g.add(b); g.position.set(x, gy, z); scene.add(g);
+      const rock = { x, z, g, hp: 5, maxHp: 5 };
+      addCol(CITY_COLS, x, z, 1.1, 0.9);
+      CITY_ZONES.push({ x, z, r: 2.8, label: "🪨 Mine Rock for Stone", action: () => mineRock(rock), exbuild: true });
+      ROCKS.push(rock);
+    }
+  }
+  function mineRock(rock) {
+    if (rock.hp <= 0) { say("This rock is used up. It comes back soon."); return false; }
+    if (window.exupBagFull && exupBagFull(5)) return false;
+    if (typeof triggerSwing === "function") triggerSwing(); try { sfx.chop(); } catch (e) { }
+    rock.hp--; addToInventory("mat_stone", "Stone", "🪨"); playerInventory.mat_stone.qty += 4; // +5 stone a hit
+    say("+5 stone (" + stoneInBag() + " in your bag)" + (rock.hp ? "" : " - rock used up!"));
+    if (rock.hp <= 0) { rock.g.visible = false; setTimeout(() => { rock.hp = rock.maxHp; rock.g.visible = true; }, 60000); }
+    if (window.exupUpdate) exupUpdate(); return true;
   }
 
   // ---------- meshes for placed pieces ----------
@@ -67,9 +149,12 @@
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3, 0.3), m(0x6b4423)); post.position.set(-p.w / 2 + 1, 1.5, -p.d / 2 + 1); g.add(post);
       const flag = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 0.08), m(0xffd54f)); flag.position.set(-p.w / 2 + 1.75, 2.6, -p.d / 2 + 1); g.add(flag);
     } else {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), m(p.color)); b.position.y = p.h / 2 + (rec.t === "floor" ? 0.05 : 0);
-      b.castShadow = true; b.receiveShadow = true; g.add(b);
-      if (rec.t !== "floor") { const trim = new THREE.Mesh(new THREE.BoxGeometry(p.w + 0.1, 0.25, p.d + 0.1), m(0x6b4423)); trim.position.y = p.h - 0.12; g.add(trim); }
+      const M = MATS[rec.m] || MATS.wood, bm = m(M.color);
+      if (M.glass) { bm.transparent = true; bm.opacity = 0.45; }
+      const b = new THREE.Mesh(new THREE.BoxGeometry(p.w, p.h, p.d), bm); b.position.y = p.h / 2 + (rec.t === "floor" ? 0.05 : 0);
+      b.castShadow = !M.glass; b.receiveShadow = true; g.add(b);
+      if (rec.t !== "floor") { const trim = new THREE.Mesh(new THREE.BoxGeometry(p.w + 0.1, 0.25, p.d + 0.1), m(M.trim)); trim.position.y = p.h - 0.12; g.add(trim); }
+      if (rec.m === "brick" && rec.t !== "floor") for (let k = 1; k < Math.floor(p.h / 0.5); k++) { const line = new THREE.Mesh(new THREE.BoxGeometry(p.w + 0.02, 0.05, p.d + 0.02), m(0xd8d0c0)); line.position.y = k * 0.5; g.add(line); }
     }
     g.position.set(rec.x, gy, rec.z); g.rotation.y = (rec.r || 0) * Math.PI / 2; scene.add(g);
     return g;
@@ -89,7 +174,7 @@
     } else if (rec.t === "land") {
       L.zone = { x: rec.x - PIECES.land.w / 2 + 1, z: rec.z - PIECES.land.d / 2 + 1, r: 2.5, label: "🏝️ Your Land: open Build menu", action: () => openMenu(), exbuild: true };
     } else {
-      L.zone = { x: rec.x, z: rec.z, r: rec.t === "floor" ? 2.2 : 2.6, label: "🔨 " + PIECES[rec.t].name + ": rotate or pick up", action: () => pieceMenu(L), exbuild: true };
+      L.zone = { x: rec.x, z: rec.z, r: rec.t === "floor" ? 2.2 : 2.6, label: "🔨 " + itemName(rec.t, rec.m) + ": rotate or pick up", action: () => pieceMenu(L), exbuild: true };
     }
     if (L.zone) CITY_ZONES.push(L.zone);
     live.push(L); return L;
@@ -103,23 +188,25 @@
   function renderAll() {
     while (live.length) removeLive(live[0]);
     if (typeof scene === "undefined" || !scene) return false;
+    buildRocks();
     if (EXBUILD.land) addLive({ t: "land", x: EXBUILD.land.x, z: EXBUILD.land.z, r: 0 });
     EXBUILD.pieces.forEach(rec => addLive(rec));
     return true;
   }
   window.exbuildFix = function (d) {
     const o = d && typeof d === "object" ? d : {};
-    window.EXBUILD = { land: o.land && isFinite(o.land.x) && isFinite(o.land.z) ? { x: +o.land.x, z: +o.land.z } : null, spawn: !!o.spawn, pieces: Array.isArray(o.pieces) ? o.pieces.filter(p => p && PIECES[p.t] && p.t !== "land" && isFinite(p.x) && isFinite(p.z)).map(p => ({ t: p.t, x: +p.x, z: +p.z, r: (+p.r || 0) & 3 })) : [] };
+    window.EXBUILD = { land: o.land && isFinite(o.land.x) && isFinite(o.land.z) ? { x: +o.land.x, z: +o.land.z } : null, spawn: !!o.spawn, pieces: Array.isArray(o.pieces) ? o.pieces.filter(p => p && PIECES[p.t] && p.t !== "land" && isFinite(p.x) && isFinite(p.z)).map(p => ({ t: p.t, m: MATS[p.m] ? p.m : "wood", x: +p.x, z: +p.z, r: (+p.r || 0) & 3 })) : [], store: {} };
+    if (o.store && typeof o.store === "object") MAT_ORDER.forEach(k => { EXBUILD.store[k] = Math.max(0, +o.store[k] || 0); }); store();
     renderAll();
   };
 
   // ---------- placing ----------
-  let ghost = null, gType = null, gRot = 0;
-  function startPlace(t) {
+  let ghost = null, gType = null, gRot = 0, gMat = "wood";
+  function startPlace(t, mt) {
     if (!outdoors()) { say("Go outside to build."); return; }
-    if (have(t) < 1) { say("You have no " + PIECES[t].name + ". Craft one first."); return; }
+    if (have(t, mt) < 1) { say("You have no " + itemName(t, mt) + ". Craft one first."); return; }
     cancelPlace(); closeMenu();
-    gType = t; gRot = 0;
+    gType = t; gRot = 0; gMat = MATS[mt] ? mt : "wood";
     const p = PIECES[t], m = new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: .45, depthWrite: false });
     ghost = new THREE.Mesh(new THREE.BoxGeometry(t === "tree" ? 4 : p.w, t === "tree" ? 9 : Math.max(.3, p.h), t === "tree" ? 4 : p.d), m);
     scene.add(ghost); hint.style.display = "block"; updateGhost();
@@ -129,39 +216,39 @@
     if (!ghost) return;
     const s = ghostSpot(), p = PIECES[gType], h = gType === "tree" ? 9 : Math.max(.3, p.h);
     ghost.position.set(s.x, groundHeightAt(s.x, s.z) + h / 2, s.z); ghost.rotation.y = gRot * Math.PI / 2;
-    hint.textContent = "Placing " + p.name + "  |  R = rotate  |  Click or Enter = place  |  Esc = cancel";
+    hint.textContent = "Placing " + itemName(gType, gMat) + "  |  R = rotate  |  Click or Enter = place  |  Esc = cancel";
   }
   function cancelPlace() { if (ghost) scene.remove(ghost); ghost = null; gType = null; hint.style.display = "none"; }
   function place(spot, rot) {
-    const t = gType || placeType; if (!t) return false;
+    const t = gType || placeType, mt = gType ? gMat : placeMat; if (!t) return false;
     const s = spot || ghostSpot(), r = (rot === undefined ? gRot : rot) & 3;
     if (t === "land") {
       if (!take("land") && !EXBUILD.land) return false;
       EXBUILD.land = { x: s.x, z: s.z }; give("land"); // the Land item stays in your bag: it is your ticket to fly back
       say("Your land is placed! Use the Land Plot in the Build menu to fly back here any time.");
     } else {
-      if (!take(t)) { say("You have no " + PIECES[t].name + " left."); cancelPlace(); return false; }
-      EXBUILD.pieces.push({ t, x: s.x, z: s.z, r });
-      say(PIECES[t].name + " placed!");
+      if (!take(t, mt)) { say("You have no " + itemName(t, mt) + " left."); cancelPlace(); return false; }
+      EXBUILD.pieces.push({ t, m: isShape(t) ? (MATS[mt] ? mt : "wood") : "wood", x: s.x, z: s.z, r });
+      say(itemName(t, mt) + " placed!");
     }
     renderAll(); save();
-    if (t === "land" || have(t) < 1) cancelPlace(); else updateGhost();
+    if (t === "land" || have(t, mt) < 1) cancelPlace(); else updateGhost();
     return true;
   }
-  let placeType = null;
-  window.exbuildPlaceAt = function (t, x, z, r) { placeType = t; const ok = place({ x: snap(x), z: snap(z) }, r || 0); placeType = null; return ok; };
+  let placeType = null, placeMat = "wood";
+  window.exbuildPlaceAt = function (t, x, z, r, mt) { placeType = t; placeMat = mt || "wood"; const ok = place({ x: snap(x), z: snap(z) }, r || 0); placeType = null; placeMat = "wood"; return ok; };
 
   // ---------- placed piece menu: rotate / pick up ----------
   function pieceMenu(L) {
     if (ghost) return;
-    menuBox.innerHTML = "<h2>" + PIECES[L.rec.t].name + "</h2><div class='row'><button data-a='rot'>Rotate</button><button data-a='up'>Pick up</button><button data-a='x'>Close</button></div>";
+    menuBox.innerHTML = "<h2>" + itemName(L.rec.t, L.rec.m) + "</h2><div class='row'><button data-a='rot'>Rotate</button><button data-a='up'>Pick up</button><button data-a='x'>Close</button></div>";
     menuBox.onclick = e => { const a = e.target.dataset && e.target.dataset.a; if (!a) return; if (a === "rot") rotatePiece(L.rec); else if (a === "up") pickUp(L.rec); closeMenu(); };
     showMenu();
   }
   function rotatePiece(rec) { rec.r = ((rec.r || 0) + 1) & 3; renderAll(); save(); say("Rotated!"); }
   function pickUp(rec) {
     const i = EXBUILD.pieces.indexOf(rec); if (i < 0) return false;
-    EXBUILD.pieces.splice(i, 1); give(rec.t); renderAll(); save(); say(PIECES[rec.t].name + " is back in your bag."); return true;
+    EXBUILD.pieces.splice(i, 1); give(rec.t, rec.m); renderAll(); save(); say(itemName(rec.t, rec.m) + " is back in your bag."); return true;
   }
   window.exbuildRotate = rotatePiece; window.exbuildPickUp = pickUp;
 
@@ -204,21 +291,29 @@
   let menuOpen = false;
   function showMenu() { menuOpen = true; ov.style.display = "flex"; try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { } }
   function closeMenu() { menuOpen = false; ov.style.display = "none"; }
+  let menuMat = "wood";
   function renderMenu() {
-    let h = "<h2>BUILD</h2><p>Craft pieces from wood, then place them anywhere outside. You have " + Math.floor(+woodCount || 0) + " wood.</p>";
+    const st = store();
+    let h = "<h2>BUILD</h2><p>Walls and floors need lots of materials. Fill your bag, then put it all in your Build Storage (no weight limit).</p>";
+    h += "<div class='pc'><b>Build Storage<br><small>" + MAT_ORDER.map(k => MATS[k].name + ": " + Math.floor(st[k])).join(" | ") + "</small><br><small>In your bag: " + Math.floor(+woodCount || 0) + " wood, " + stoneInBag() + " stone, " + Math.floor(+scrapMetal || 0) + " scrap (= metal)</small></b><button data-a='dep'>Put in storage</button></div>";
+    h += "<div class='pc'><b>Make materials<br><small>2 stone = 1 brick or 1 glass. Mine rocks in Whispering Woods for stone.</small></b><button data-a='conv' data-to='brick' data-n='10'>10 brick</button><button data-a='conv' data-to='brick' data-n='100'>100 brick</button><button data-a='conv' data-to='glass' data-n='10'>10 glass</button><button data-a='conv' data-to='glass' data-n='100'>100 glass</button></div>";
+    h += "<div class='row'>" + MAT_ORDER.map(k => "<button data-a='mat' data-m='" + k + "'" + (k === menuMat ? " style='border-color:#8bd46a;background:#2f5a3a'" : "") + ">" + MATS[k].name + "</button>").join("") + "</div>";
     ORDER.forEach(t => {
-      const p = PIECES[t], n = have(t);
+      const p = PIECES[t], shape = isShape(t), mt = shape ? menuMat : "wood", n = have(t, mt);
       const size = t === "tree" ? "choppable tree" : t === "land" ? "24 x 24 land, fly to it any time" : p.w + " x " + p.d + (p.h > .3 ? ", " + p.h + " high" : "");
-      let b = "<button data-a='craft' data-t='" + t + "'" + (t === "land" && (n || EXBUILD.land) ? " disabled" : "") + ">Craft (" + p.wood + " wood)</button>";
+      const cost = shape ? costText(costOf(t, mt)) : p.wood + " wood";
+      let b = "<button data-a='craft' data-t='" + t + "'" + (t === "land" && (n || EXBUILD.land) ? " disabled" : "") + ">Craft</button>";
       if (t === "land" && EXBUILD.land) b += "<button data-a='fly'>Fly to my land</button><button data-a='move'>Move land</button><button data-a='spawn'>Start here: " + (EXBUILD.spawn ? "ON" : "OFF") + "</button>";
       else b += "<button data-a='place' data-t='" + t + "'" + (n ? "" : " disabled") + ">Place</button>";
-      h += "<div class='pc'><b>" + p.name + " <small>(" + size + ")</small><br><small>In bag: " + n + "</small></b>" + b + "</div>";
+      h += "<div class='pc'><b>" + itemName(t, mt) + " <small>(" + size + ")</small><br><small>Needs: " + cost + " | In bag: " + n + "</small></b>" + b + "</div>";
     });
     h += "<p>Walk up to something you placed and press E or click it to rotate it or pick it up.</p><div class='row'><button data-a='x'>Close</button></div>";
     menuBox.innerHTML = h;
     menuBox.onclick = e => {
-      const a = e.target.dataset && e.target.dataset.a, t = e.target.dataset && e.target.dataset.t; if (!a || e.target.disabled) return;
-      if (a === "craft") { craft(t); renderMenu(); } else if (a === "place") startPlace(t); else if (a === "fly") flyToLand(); else if (a === "move") moveLand(); else if (a === "spawn") toggleSpawn(); else if (a === "x") closeMenu();
+      const ds = e.target.dataset || {}, a = ds.a, t = ds.t; if (!a || e.target.disabled) return;
+      const mt = isShape(t) ? menuMat : "wood";
+      if (a === "craft") { craft(t, mt); renderMenu(); } else if (a === "place") startPlace(t, mt); else if (a === "fly") flyToLand(); else if (a === "move") moveLand(); else if (a === "spawn") toggleSpawn();
+      else if (a === "mat") { menuMat = ds.m; renderMenu(); } else if (a === "dep") { deposit(); renderMenu(); } else if (a === "conv") { convert(ds.to, +ds.n); renderMenu(); } else if (a === "x") closeMenu();
     };
   }
   function openMenu() { if (ghost) return; renderMenu(); showMenu(); }
@@ -240,5 +335,5 @@
   document.addEventListener("click", e => { if (!ghost) return; if (e.target.closest && e.target.closest("#exb")) return; e.preventDefault(); e.stopPropagation(); }, true);
 
   // for the unit tests
-  window.exbuildInternals = { craft, have, take, give, place, renderAll, live, flyToLand, startPlace, cancelPlace, outdoors };
+  window.exbuildInternals = { craft, have, take, give, place, renderAll, live, flyToLand, startPlace, cancelPlace, outdoors, deposit, convert, store, mineRock, ROCKS, buildRocks, costOf };
 })();

@@ -48,9 +48,27 @@ window.runExploxTests = async function () {
     // ---- crafting + placing ----
     for (const k in playerInventory) delete playerInventory[k];
     EXBUILD.pieces.length = 0; EXBUILD.land = null; EXBUILD.spawn = false; exbuildInternals.renderAll();
-    woodCount = 10; const I = exbuildInternals;
-    ok("craft small wall costs 2 wood", I.craft("wall_s") && woodCount === 8 && I.have("wall_s") === 1);
-    woodCount = 1; ok("cannot craft without enough wood", I.craft("wall_l") === false && woodCount === 1);
+    const I = exbuildInternals, ST = I.store(); Object.keys(ST).forEach(k => ST[k] = 0);
+    // his rule: every wall/floor needs 500+ material, 200+ of each material in it
+    let rulesOk = true; ["wall_s", "wall_m", "wall_l", "floor"].forEach(t => Object.keys(EXBUILD_MATS).forEach(m => { const c = I.costOf(t, m), v = Object.values(c); if (v.reduce((a, b) => a + b, 0) < 500 || v.some(x => x < 200)) rulesOk = false; }));
+    ok("every wall and floor needs 500+ material, 200+ of each", rulesOk);
+    ok("5 materials", Object.keys(EXBUILD_MATS).join() === "wood,stone,brick,glass,metal");
+    // storage: bag -> storage, scrap becomes metal
+    woodCount = 50; scrapMetal = 10; addToInventory("mat_stone", "Stone", "x"); playerInventory.mat_stone.qty = 20;
+    ok("put bag materials in storage", I.deposit() === 80 && ST.wood === 50 && ST.stone === 20 && ST.metal === 10 && woodCount === 0 && scrapMetal === 0 && !playerInventory.mat_stone);
+    ok("2 stone makes 1 brick", I.convert("brick", 100) === 10 && ST.stone === 0 && ST.brick === 10);
+    // mining
+    ok("rocks to mine in Whispering Woods", I.ROCKS.length === 40, I.ROCKS.length);
+    const rk = I.ROCKS[0], hp0 = rk.hp; I.mineRock(rk);
+    ok("mining a rock gives 5 stone", playerInventory.mat_stone && playerInventory.mat_stone.qty === 5 && rk.hp === hp0 - 1);
+    rk.hp = rk.maxHp; delete playerInventory.mat_stone; I.renderAll();
+    ok("rocks are not built twice", I.ROCKS.length === 40);
+    Object.keys(ST).forEach(k => ST[k] = 0); ST.wood = 300; ST.stone = 199;
+    ok("cannot craft without enough materials", I.craft("wall_s", "wood") === false && ST.wood === 300);
+    ST.stone = 200;
+    ok("wood small wall costs 300 wood + 200 stone", I.craft("wall_s", "wood") && ST.wood === 0 && ST.stone === 0 && I.have("wall_s") === 1);
+    ST.wood = 100; woodCount = 100; ST.stone = 300;
+    ok("bag wood helps pay too", I.craft("floor", "stone") && ST.wood === 0 && woodCount === 0 && ST.stone === 0 && I.have("floor", "stone") === 1);
     const cols0 = CITY_COLS.length, zones0 = CITY_ZONES.length;
     ok("place wall uses it up", exbuildPlaceAt("wall_s", 500, 500, 0) && I.have("wall_s") === 0 && EXBUILD.pieces.length === 1);
     const col = CITY_COLS[CITY_COLS.length - 1];
@@ -60,10 +78,11 @@ window.runExploxTests = async function () {
     ok("rotating turns the collider", EXBUILD.pieces[0].r === 1 && near(col2.hw, 0.2) && near(col2.hd, 1) && CITY_COLS.length === cols0 + 1);
     ok("pick up puts it back in the bag", exbuildPickUp(EXBUILD.pieces[0]) && I.have("wall_s") === 1 && CITY_COLS.length === cols0 && CITY_ZONES.length === zones0);
     // floors are walkable (no collider)
-    woodCount = 3; I.craft("floor"); exbuildPlaceAt("floor", 520, 520, 0);
+    exbuildPlaceAt("floor", 520, 520, 0, "stone");
     ok("floor has no wall collider", CITY_COLS.length === cols0 && EXBUILD.pieces.length === 1);
+    ok("stone floor is stone colour", EXBUILD.pieces[0].m === "stone" && I.live.some(L => L.rec === EXBUILD.pieces[0] && L.mesh.children[0].material.color.getHex() === EXBUILD_MATS.stone.color));
     // trees
-    woodCount = 1; I.craft("tree"); exbuildPlaceAt("tree", 540, 540, 0);
+    ST.wood = 0; woodCount = 1; I.craft("tree"); exbuildPlaceAt("tree", 540, 540, 0);
     const tz = CITY_ZONES[CITY_ZONES.length - 1]; const w0 = woodCount; tz.action();
     ok("planted tree can be chopped for wood", /Chop Tree/.test(tz.label) && woodCount === w0 + 1, woodCount - w0);
     // ---- land ----
@@ -76,7 +95,9 @@ window.runExploxTests = async function () {
     // ---- save round trip ----
     const saved = JSON.parse(JSON.stringify(EXBUILD)); const n = I.live.length;
     exbuildFix(saved);
-    ok("build saves and loads", EXBUILD.pieces.length === 2 && EXBUILD.land.x === 600 && I.live.length === n, I.live.length + " vs " + n);
+    ok("build saves and loads", EXBUILD.pieces.length === 2 && EXBUILD.land.x === 600 && I.live.length === n && EXBUILD.pieces[0].m === "stone", I.live.length + " vs " + n);
+    EXBUILD.store.brick = 77; exbuildFix(JSON.parse(JSON.stringify(EXBUILD)));
+    ok("storage saves and loads", EXBUILD.store.brick === 77);
     // ---- NPC fight ----
     const npc = npcs.find(x => !x.seated && !x.isDown && x.role !== "King" && x.role !== "President");
     if (npc) { const keep = { hp: npc.combatHp, max: npc.combatMaxHp }; delete npc.combatHp; playerGroup.position.set(npc.group.position.x + 1, 0, npc.group.position.z); attackNPC(npc);
