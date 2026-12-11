@@ -132,31 +132,71 @@
   function hurt(h, dmg) {
     if (!(h.hp > 0)) return false;
     h.hp = Math.max(0, h.hp - dmg);
+    if (h.group) h.group.userData.flinch = 0.25;
     if (h.hp <= 0) { h.koUntil = performance.now() + KO_TIME * 1000; showNotif(h.name + " was knocked out! Back in " + KO_TIME + " seconds."); }
     return true;
   }
 
   // ---------- movement ----------
-  function stepTo(g, tx, tz, speed, dt, stop) {
-    const dx = tx - g.position.x, dz = tz - g.position.z, d = Math.hypot(dx, dz);
-    if (d <= (stop || 0.3)) return 0;
-    const mv = Math.min(d - (stop || 0.3), speed * dt);
-    g.position.x += dx / d * mv; g.position.z += dz / d * mv;
-    g.rotation.y = Math.atan2(dx, dz);
-    return mv;
+  // His ask: "make more realistic movements". Helpers now speed up and slow down smoothly, turn
+  // gradually, walk for short trips and run for long ones, lean forward and bob when running,
+  // wind up before a swing, flinch when hit, and don't walk through each other.
+  const WALK = 4, ACCEL = 20, TURN = 8, SWING_T = 0.45;
+  function turnTo(g, ang, dt) { const d = ((ang - g.rotation.y) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI; g.rotation.y += d * Math.min(1, dt * TURN); }
+  function move(g, u, nx, nz, want, dt) {
+    u.vx = u.vx || 0; u.vz = u.vz || 0;
+    const dvx = nx * want - u.vx, dvz = nz * want - u.vz, dv = Math.hypot(dvx, dvz);
+    const k = dv > 1e-6 ? Math.min(1, ACCEL * dt / dv) : 0;
+    u.vx += dvx * k; u.vz += dvz * k;
+    g.position.x += u.vx * dt; g.position.z += u.vz * dt;
+    const sp = Math.hypot(u.vx, u.vz);
+    if (sp > 0.4) turnTo(g, Math.atan2(u.vx, u.vz), dt);
+    return sp;
   }
+  // walk or run toward a spot and slow down to stop at `stop` distance from it
+  function steer(g, u, tx, tz, dt, stop) {
+    const dx = tx - g.position.x, dz = tz - g.position.z, d = Math.hypot(dx, dz);
+    let want = 0;
+    if (d > stop) want = Math.min(d > 10 ? SPEED : WALK + (d / 10) * (SPEED - WALK), (d - stop) * 3 + 0.5);
+    return move(g, u, d > 1e-3 ? dx / d : 0, d > 1e-3 ? dz / d : 0, want, dt);
+  }
+  const brake = (g, u, dt) => move(g, u, 0, 0, 0, dt);
   function behindPlayer(i, n) {
     const spread = (i - (n - 1) / 2) * 2.4;
     return [playerGroup.position.x - Math.sin(yaw) * BACK + Math.cos(yaw) * spread, playerGroup.position.z - Math.cos(yaw) * BACK - Math.sin(yaw) * spread];
+  }
+  const lerp = (a, b, t) => a + (b - a) * Math.min(1, t);
+
+  function animate(g, u, sp, dt) {
+    const run = Math.min(1, sp / SPEED);
+    if (sp > 0.3) u.ph += dt * (3 + sp * 0.75); // steps get faster as they go faster
+    const amt = Math.min(1.0, sp * 0.085), sw = Math.sin(u.ph) * amt;
+    u.legs[0].rotation.x = lerp(u.legs[0].rotation.x, sw, dt * 12);
+    u.legs[1].rotation.x = lerp(u.legs[1].rotation.x, -sw, dt * 12);
+    const idle = sp < 0.3 ? Math.sin(performance.now() / 700 + u.ph) * 0.05 : 0; // breathing when standing still
+    u.arms[0].rotation.x = lerp(u.arms[0].rotation.x, -sw * 0.9, dt * 12);
+    u.arms[0].rotation.z = lerp(u.arms[0].rotation.z, -0.06 - idle, dt * 6);
+    u.swing = Math.max(0, (u.swing || 0) - dt);
+    if (u.swing > 0) { // wind up over the head, then strike down
+      const p = 1 - u.swing / SWING_T;
+      u.arms[1].rotation.x = p < 0.4 ? lerp(0, -2.8, p / 0.4) : lerp(-2.8, 0.4, (p - 0.4) / 0.6);
+    } else u.arms[1].rotation.x = lerp(u.arms[1].rotation.x, sw * 0.9, dt * 12);
+    u.arms[1].rotation.z = lerp(u.arms[1].rotation.z, 0.06 + idle, dt * 6);
+    u.flinch = Math.max(0, (u.flinch || 0) - dt);
+    const strike = u.swing > 0 ? Math.sin((1 - u.swing / SWING_T) * Math.PI) * 0.15 : 0;
+    const lean = run * 0.2 + strike - u.flinch * 1.2; // lean into a run, rock back when hit
+    g.rotation.x = lerp(g.rotation.x, lean, dt * 8);
+    u.bob = Math.abs(Math.sin(u.ph)) * Math.min(0.12, sp * 0.012);
   }
 
   function tickOne(h, i, dt, now, enemyArr) {
     const g = h.group; if (!g) return;
     const u = g.userData, n = list().length;
+    if (g.rotation.order !== "YXZ") g.rotation.order = "YXZ";
     if (h.hp <= 0 && h.koUntil && now >= h.koUntil) { h.hp = HP; h.koUntil = 0; g.rotation.z = 0; showNotif(h.name + " is back up!"); }
     if (h.hp <= 0) { // knocked out: lie where they fell
-      u.koX = u.koX ?? g.position.x; u.koZ = u.koZ ?? g.position.z;
-      g.visible = !driving() && !indoors(); g.position.x = u.koX; g.position.z = u.koZ; g.rotation.z = Math.PI / 2; g.position.y = groundAt(u.koX, u.koZ) + 0.35;
+      u.koX = u.koX ?? g.position.x; u.koZ = u.koZ ?? g.position.z; u.vx = u.vz = 0;
+      g.visible = !driving() && !indoors(); g.position.x = u.koX; g.position.z = u.koZ; g.rotation.x = 0; g.rotation.z = Math.PI / 2; g.position.y = groundAt(u.koX, u.koZ) + 0.35;
       setBar(h); return;
     }
     delete u.koX; delete u.koZ; g.rotation.z = 0;
@@ -166,45 +206,48 @@
     const px = playerGroup.position.x, pz = playerGroup.position.z;
     const far = Math.hypot(g.position.x - px, g.position.z - pz);
     if (u.away || (h.mode !== "wood" && far > (h.mode === "hunt" ? 160 : 45)) || far > 600) {
-      const [bx, bz] = behindPlayer(i, n); g.position.x = bx; g.position.z = bz; u.away = false;
+      const [bx, bz] = behindPlayer(i, n); g.position.x = bx; g.position.z = bz; u.away = false; u.vx = u.vz = 0;
     }
-    let moved = 0, did = false;
-    const speed = SPEED * dt;
+    let sp = 0;
+    const follow = () => {
+      const [bx, bz] = behindPlayer(i, n);
+      if (Math.hypot(bx - g.position.x, bz - g.position.z) > 1.2 || Math.hypot(u.vx || 0, u.vz || 0) > 0.5) sp = steer(g, u, bx, bz, dt, 0.8);
+      else { sp = brake(g, u, dt); turnTo(g, yaw, dt * 0.5); }
+    };
     if (h.mode === "wood") {
       const tree = nearestTree(g.position.x, g.position.z);
       if (tree && !bagFull()) {
         const d = Math.hypot(tree.x - g.position.x, tree.z - g.position.z);
-        if (d > 1.8) moved = stepTo(g, tree.x, tree.z, SPEED, dt, 1.5);
-        else { did = true; g.rotation.y = Math.atan2(tree.x - g.position.x, tree.z - g.position.z); h._t = (h._t || 0) + dt; if (h._t >= CHOP_EVERY) { h._t = 0; chop(h, tree); u.swing = 0.25; } }
+        if (d > 1.8) sp = steer(g, u, tree.x, tree.z, dt, 1.5);
+        else { sp = brake(g, u, dt); turnTo(g, Math.atan2(tree.x - g.position.x, tree.z - g.position.z), dt); h._t = (h._t || 0) + dt; if (h._t >= CHOP_EVERY) { h._t = 0; chop(h, tree); u.swing = SWING_T; } }
       } else {
         if (bagFull() && now - (h._fullMsg || 0) > 30000) { h._fullMsg = now; showNotif(h.name + ": your bag is full, I can't carry more wood."); }
-        const [bx, bz] = behindPlayer(i, n); if (Math.hypot(bx - g.position.x, bz - g.position.z) > 2) moved = stepTo(g, bx, bz, SPEED, dt, 1);
+        follow();
       }
     } else {
       const target = h.mode === "hunt" ? nearest(enemyArr, g.position.x, g.position.z, 90) : nearest(enemyArr, px, pz, 14);
       if (target) {
         const d = Math.hypot(target.x - g.position.x, target.z - g.position.z);
-        if (d > HIT_RANGE) moved = stepTo(g, target.x, target.z, SPEED, dt, HIT_RANGE - 0.4);
-        else { did = true; g.rotation.y = Math.atan2(target.x - g.position.x, target.z - g.position.z); h._t = (h._t || 0) + dt; if (h._t >= HIT_EVERY) { h._t = 0; hitEnemy(h, target); u.swing = 0.25; } }
-      } else {
-        const [bx, bz] = behindPlayer(i, n);
-        const d = Math.hypot(bx - g.position.x, bz - g.position.z);
-        if (d > 1.5) moved = stepTo(g, bx, bz, SPEED, dt, 1);
-        else g.rotation.y += ((yaw - g.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 3);
-      }
+        if (d > HIT_RANGE) sp = steer(g, u, target.x, target.z, dt, HIT_RANGE - 0.4);
+        else { sp = brake(g, u, dt); turnTo(g, Math.atan2(target.x - g.position.x, target.z - g.position.z), dt); h._t = (h._t || 0) + dt; if (h._t >= HIT_EVERY) { h._t = 0; hitEnemy(h, target); u.swing = SWING_T; } }
+      } else follow();
     }
-    g.position.y = groundAt(g.position.x, g.position.z);
-    // legs and arms
-    const sp = moved / Math.max(dt, 1e-3);
-    u.ph += dt * Math.min(16, 2 + sp * 1.6);
-    const amt = Math.min(0.9, sp * 0.09), sw = Math.sin(u.ph) * amt;
-    u.legs[0].rotation.x = sw; u.legs[1].rotation.x = -sw; u.arms[0].rotation.x = -sw * 0.9;
-    u.swing = Math.max(0, (u.swing || 0) - dt);
-    u.arms[1].rotation.x = u.swing > 0 ? -1.6 * Math.sin((u.swing / 0.25) * Math.PI) - 0.3 : sw * 0.9;
+    animate(g, u, sp, dt);
+    g.position.y = groundAt(g.position.x, g.position.z) + (u.bob || 0);
     // enemies hurt helpers
     h._hurtT = (h._hurtT || 0) + dt;
     if (h._hurtT >= ENEMY_EVERY) { h._hurtT = 0; const k = enemiesNear(g.position.x, g.position.z); if (k) hurt(h, ENEMY_HIT * k); }
     setBar(h);
+  }
+
+  // helpers don't walk through each other or through you
+  function separate() {
+    const arr = list().filter(h => h.group && h.group.visible && h.hp > 0);
+    const push = (a, bx, bz, min, share) => { const dx = a.position.x - bx, dz = a.position.z - bz, d = Math.hypot(dx, dz); if (d < min && d > 1e-4) { const f = (min - d) * share / d; a.position.x += dx * f; a.position.z += dz * f; } };
+    for (let a = 0; a < arr.length; a++) {
+      for (let b = a + 1; b < arr.length; b++) { const A = arr[a].group, B = arr[b].group, ax = A.position.x, az = A.position.z; push(A, B.position.x, B.position.z, 1.3, 0.5); push(B, ax, az, 1.3, 0.5); }
+      push(arr[a].group, playerGroup.position.x, playerGroup.position.z, 1.2, 1);
+    }
   }
 
   let sold = false;
@@ -214,6 +257,7 @@
     arr.forEach(h => { if (h.hp == null) h.hp = HP; if (!h.mode) h.mode = "protect"; if (!h.weapon) h.weapon = "none"; if (!h.group) { h.group = buildHelperMesh(playerGroup.position.x - 2, playerGroup.position.z + 2); h.group.userData.away = true; showWeapon(h); } });
     const now = performance.now(), en = enemies();
     arr.forEach((h, i) => tickOne(h, i, dt, now, en));
+    separate();
   }
   const _t = window.exguardsTick;
   window.exguardsTick = function (dt) { if (_t) _t(dt); try { tick(dt); } catch (e) { if (!window._exhelpersErr) { window._exhelpersErr = 1; console.warn("helpers", e); } } };

@@ -1364,7 +1364,7 @@ function saveCurrentUser() {
     unpaidBills: unpaidBills, lastBillCheck: lastBillCheck, hasSeenGuide: hasSeenGuide,
     hasBusinessLicense: hasBusinessLicense, businessLicenseInfo: businessLicenseInfo, approvedPermits: approvedPermits,
     myStocks: myStocks, ffaKills: ffaKills, eatingCompBests: eatingCompBests,
-    eliteLevel: eliteLevel, exUp: window.EXUP, exBuild: window.EXBUILD, activeQuests: activeQuests, mobDifficulty: mobDifficulty,
+    eliteLevel: eliteLevel, playerXP: window.exXP || 0, exUp: window.EXUP, exBuild: window.EXBUILD, activeQuests: activeQuests, mobDifficulty: mobDifficulty,
     lifetimeRobotKills: lifetimeRobotKills, lifetimeRogueKills: lifetimeRogueKills, lifetimeWarHits: lifetimeWarHits,
     killerDefeats: killerDefeats,
     totalKills: totalKills, wrathTriggerCount: wrathTriggerCount, divineJudgmentServed: divineJudgmentServed,
@@ -2034,6 +2034,7 @@ async function doLogin(name) {
   ffaKills = d.ffaKills !== undefined ? d.ffaKills : 0;
   eatingCompBests = d.eatingCompBests && typeof d.eatingCompBests === 'object' ? d.eatingCompBests : {};
   eliteLevel = d.eliteLevel !== undefined ? d.eliteLevel : 0;
+  window.exXP = isFinite(d.playerXP) && d.playerXP > 0 ? d.playerXP : 0; // XP toward the next level (game-xp-levels.js)
   if (window.exupFix) exupFix(d.exUp);
   if (window.exbuildFix) exbuildFix(d.exBuild);
   // Defaults to 'normal' for every existing save that predates this feature (MOB_DIFFICULTY_MULT

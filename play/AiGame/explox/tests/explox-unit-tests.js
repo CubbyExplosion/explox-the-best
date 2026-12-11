@@ -159,6 +159,7 @@ window.runExploxTests = async function () {
     WOOD_TREES.length = 0; hx_trees0.forEach(t => WOOD_TREES.push(t));
     // protect: follows you and hits an enemy that comes near you
     const hx_h3 = exhelpers[2]; exhelperMode(hx_h3.id, "protect"); exguardsTick(1 / 60); hx_h3.group.position.set(playerGroup.position.x - 3, 0, playerGroup.position.z);
+    if (window.exRobotCamps) exRobotCamps.paused = true;
     const hx_fe = { alive: true, revealed: true, hp: 200, maxHp: 200, x: playerGroup.position.x + 4, z: playerGroup.position.z }; killers.push(hx_fe);
     for (let q = 0; q < 60 * 4; q++) { hx_fe.x = playerGroup.position.x + 4; hx_fe.z = playerGroup.position.z; exguardsTick(1 / 30); }
     killers.splice(killers.indexOf(hx_fe), 1); ok("a Protect helper fights an enemy near you", hx_fe.hp < 200, hx_fe.hp);
@@ -167,13 +168,316 @@ window.runExploxTests = async function () {
     const hx_fe2 = { alive: true, revealed: true, hp: 200, maxHp: 200, x: playerGroup.position.x + 40, z: playerGroup.position.z }; killers.push(hx_fe2);
     for (let q = 0; q < 60 * 8 && hx_fe2.hp >= 200; q++) exguardsTick(1 / 30);
     killers.splice(killers.indexOf(hx_fe2), 1); ok("a Hunt helper runs to an enemy and fights it", hx_fe2.hp < 200, hx_fe2.hp + " h4 dx=" + (hx_h4.group.position.x - playerGroup.position.x).toFixed(1) + " hp=" + hx_h4.hp + " mode=" + hx_h4.mode + " vis=" + hx_h4.group.visible);
+    // realistic movement
+    const hx_h5 = exhelpers[4]; hx_h5.hp = 50; hx_h5.koUntil = 0; exhelperMode(hx_h5.id, "protect"); exguardsTick(1 / 60);
+    const g5 = hx_h5.group; g5.position.set(playerGroup.position.x - 25, 0, playerGroup.position.z); g5.userData.vx = g5.userData.vz = 0;
+    let x0 = g5.position.x; exguardsTick(1 / 30); const firstStep = Math.abs(g5.position.x - x0);
+    for (let q = 0; q < 20; q++) exguardsTick(1 / 30); x0 = g5.position.x; exguardsTick(1 / 30); const laterStep = Math.abs(g5.position.x - x0);
+    ok("helpers speed up smoothly instead of jumping to full speed", firstStep > 0 && firstStep < laterStep * 0.5, firstStep.toFixed(3) + " then " + laterStep.toFixed(3));
+    ok("helpers lean forward when they run", g5.rotation.x > 0.05, g5.rotation.x.toFixed(3));
+    const ga = exhelpers[0].group, gb2 = exhelpers[2].group; exhelpers[0].hp = exhelpers[2].hp = 50; exhelpers[0].koUntil = exhelpers[2].koUntil = 0;
+    ga.position.set(playerGroup.position.x + 30, 0, playerGroup.position.z + 30); gb2.position.set(playerGroup.position.x + 30.1, 0, playerGroup.position.z + 30);
+    exguardsTick(1 / 60); ok("helpers don't stand inside each other", Math.hypot(ga.position.x - gb2.position.x, ga.position.z - gb2.position.z) > 0.5, Math.hypot(ga.position.x - gb2.position.x, ga.position.z - gb2.position.z).toFixed(2));
     // getting hurt
     hx_h3.hp = 50; HX.hurt(hx_h3, 8); ok("enemies hurt helpers", hx_h3.hp === 42); HX.hurt(hx_h3, 500); ok("a helper at 0 HP is knocked out", hx_h3.hp === 0 && hx_h3.koUntil > performance.now());
     ok("a knocked out helper can't be hurt more", HX.hurt(hx_h3, 5) === false);
     ok("helper panel builds", (() => { const box = document.createElement("div"); exhelpersRenderPanel(box); return box.textContent.includes("Helpers") && box.querySelectorAll("select").length === exhelpers.length; })());
     exhelperDismiss(hx_h2.id); ok("you can send a helper away", exhelpers.length === 4 && !exhelpers.includes(hx_h2));
     exhelpers.forEach(h => { if (h.group) scene.remove(h.group); });
+    if (window.exRobotCamps) exRobotCamps.paused = false;
     window.exhelpers = hx_hs0; sipDollars = hx_sip0; bankBalance = hx_bank0; updateSIP(); woodCount = hx_wood0; updateWood(); ownedWeapons.length = 0; hx_ow0.forEach(x => ownedWeapons.push(x)); delete window.confirm; killers.length = 0; hx_k.forEach(x => killers.push(x)); rogueRobots.length = 0; hx_r.forEach(x => rogueRobots.push(x)); robots.length = 0; hx_b.forEach(x => robots.push(x));
+    // ---- harder money ----
+    { const s0 = sipDollars; queueEarning(100, 0, "a test job"); ok("rewards pay half as much now", sipDollars - s0 === 50, sipDollars - s0);
+      const s1 = sipDollars; queueEarning(5, 0, "watching an ad"); ok("the Watch Ad reward is still +5", sipDollars - s1 === 5, sipDollars - s1);
+      const s2 = sipDollars; queueEarning(1, 0, "a test job"); ok("tiny rewards still give at least 1", sipDollars - s2 === 1, sipDollars - s2);
+      sipDollars = s0; updateSIP(); }
+    ok("shop prices are doubled", exHarderMoney.PRICE_MULT === 2 && WEAPONS.find(w => w.id === "bat").cost === 2 * Math.max(5, Math.round(WEAPON_DAMAGE.bat * 17 / 5) * 5) && CAR_CATALOG[0].price === 4000 && RESTAURANT_MENU[0].price === 30, WEAPONS.find(w => w.id === "bat").cost + " " + CAR_CATALOG[0].price + " " + RESTAURANT_MENU[0].price);
+    ok("sell-back values are not doubled", HOUSE_FURNITURE_CATALOG[0].sellValue === 80 && HOUSE_FURNITURE_CATALOG[0].price === 160);
+    ok("city shop prices are doubled", CATEGORY_PRICE_RANGE.toy_store[0] === 20 && CATEGORY_PRICE_RANGE.toy_store[1] === 80);
+    if (window.exRobotCamps) {
+      const RC = exRobotCamps;
+      ok("killers no longer spawn", (() => { const n = killers.length; spawnKiller(); spawnKillerSupreme(); return killers.length === n; })());
+      ok("rogue robots no longer chase you across the city", (() => { const n = rogueRobots.length; spawnRogueRobot(); return rogueRobots.length === n; })());
+      ok("every spawner holds 20 robots", ROBOT_SPAWNERS.length > 0 && ROBOT_SPAWNERS.every(s => s.maxRobots === 20));
+      ok("spawners are far from buildings", ROBOT_SPAWNERS.every(s => RC.clearance(s.x, s.z) >= RC.CLEAR));
+      ok("one camp for each robot type", (() => { const l = RC.typeCampList(); return l.length === ROBOT_TYPES.length && ROBOT_TYPES.every(t => l.some(c => c.type === t.id)); })());
+      ok("a type camp only spawns its own robot type", (() => {
+        const i = ROBOT_SPAWNERS.findIndex(s => s.onlyType === "tank"); const s = ROBOT_SPAWNERS[i];
+        const p0 = [playerGroup.position.x, playerGroup.position.z]; playerGroup.position.x = s.x + 20; playerGroup.position.z = s.z;
+        for (let k = 0; k < 5; k++) trySpawnRobot(i);
+        const mine = robots.filter(r => r.alive && r.spawnerIdx === i); const good = mine.length >= 5 && mine.every(r => r.type.id === "tank");
+        playerGroup.position.x = p0[0]; playerGroup.position.z = p0[1]; return good; })());
+      ok("a camp killer and Satan are not removed", !RC.isPlainKiller({ alive: true, campKiller: true }) && !RC.isPlainKiller({ alive: true, satanBoss: true }));
+    }
+    if (window.exKillerCamps) {
+      const KC = exKillerCamps;
+      ok("there are 5 killer bases", KC.camps.length === 5);
+      ok("killer bases are away from buildings", KC.camps.every(c => exRobotCamps.clearance(c.x, c.z) >= 60));
+      ok("camp killers carry guns, shoot you within 10 m and stay within 50 m of base", KC.ATTACK_R === 10 && KC.WANDER_R === 50 && KC.GUN_DROP === 0.95 && KC.OTHER_DROP === 0.10);
+      const kc_p0 = [playerGroup.position.x, playerGroup.position.z], kc_hp0 = (typeof playerHealth !== "undefined") ? playerHealth : null;
+      const kc_ow = ownedWeapons.slice(), kc_pw = playerWeapon, kc_el = (typeof eliteCoins !== "undefined") ? eliteCoins : null, kc_kd = killerDefeats, kc_tk = totalKills, kc_xp = window.exXP || 0, kc_lv = eliteLevel;
+      const kc_c = KC.camps[0];
+      playerGroup.position.x = kc_c.x; playerGroup.position.z = kc_c.z + 200;
+      KC.tick(0.016);
+      const kc_mine = killers.filter(k => k.alive && k.campKiller && k.camp === kc_c);
+      ok("a base fills with 6 killers when you come near", kc_mine.length === 6);
+      ok("a camp killer is visible and has a gun", kc_mine.length > 0 && kc_mine[0].mesh.visible && kc_mine[0].revealed);
+      ok("camp killers stay near their base", (() => { for (let i = 0; i < 300; i++) KC.tick(0.1); return killers.filter(k => k.alive && k.campKiller).every(k => Math.hypot(k.x - k.camp.x, k.z - k.camp.z) <= 50.01); })());
+      ok("a camp killer shoots a robot near it", (() => {
+        const k = killers.find(k => k.alive && k.campKiller); if (!k) return false;
+        const fake = { alive: true, x: k.x + 8, z: k.z, hp: 15, mesh: new THREE.Group(), zone: null, spawnerIdx: null };
+        robots.push(fake); for (let i = 0; i < 40 && fake.alive; i++) KC.tick(0.1);
+        robots.splice(robots.indexOf(fake), 1); return !fake.alive; })());
+      ok("a camp killer shoots you within 10 m", (() => {
+        const k = killers.find(k => k.alive && k.campKiller); if (!k) return false;
+        let hit = 0; const od = window.damagePlayer; window.damagePlayer = () => { hit++; };
+        playerGroup.position.x = k.x + 5; playerGroup.position.z = k.z;
+        for (let i = 0; i < 30; i++) { playerGroup.position.x = k.x + 5; playerGroup.position.z = k.z; KC.tick(0.1); }
+        window.damagePlayer = od; return hit > 0; })());
+      ok("defeating a camp killer can drop a gun you can pick up", (() => {
+        const n = KC.drops.length; const k = killers.find(k => k.alive && k.campKiller); if (!k) return false;
+        const r0 = Math.random; Math.random = () => 0.01; try { defeatKiller(k); } finally { Math.random = r0; }
+        const d = KC.drops.slice(n).find(dr => /^gun_/.test(dr.weaponId)); if (!d) return false;
+        const id = d.weaponId; const i = ownedWeapons.indexOf(id); if (i > -1) ownedWeapons.splice(i, 1);
+        KC.drops.slice(n).forEach(dr => KC.pickUp(dr)); return ownedWeapons.includes(id); })());
+      killers.filter(k => k.campKiller).forEach(k => { k.alive = false; scene.remove(k.mesh); });
+      KC.camps.forEach(c => c.slots.forEach(s => { s.killer = null; s.deadAt = -1e9; }));
+      KC.drops.slice().forEach(dr => { try { scene.remove(dr.group); const zi = CITY_ZONES.indexOf(dr.zone); if (zi > -1) CITY_ZONES.splice(zi, 1); } catch (e) { } });
+      KC.drops.length = 0;
+      ownedWeapons.length = 0; kc_ow.forEach(x => ownedWeapons.push(x)); playerWeapon = kc_pw; try { updateWeaponMesh(); } catch (e) { }
+      if (kc_el !== null) { eliteCoins = kc_el; try { updateElite(); } catch (e) { } }
+      killerDefeats = kc_kd; totalKills = kc_tk; exXP = kc_xp; eliteLevel = kc_lv; try { saveCurrentUser(); } catch (e) { }
+      playerGroup.position.x = kc_p0[0]; playerGroup.position.z = kc_p0[1];
+    }
+    if (window.exRobotCamps) {
+      const RC = exRobotCamps;
+      ok("a hired hit-man is not removed", !RC.isPlainKiller({ alive: true, hitTargetType: "robot" }) && RC.isPlainKiller({ alive: true }));
+    }
+    // ---- human camps ----
+    if (window.exHumanCamps) {
+      const HC = exHumanCamps;
+      HC.placeCamps();
+      ok("there are 3 human camps", HC.camps.length === HC.CAMPS, HC.camps.length);
+      ok("human camps are away from buildings", HC.camps.every(c => exRobotCamps.clearance(c.x, c.z) >= 60));
+      ok("human camps are away from killer bases", HC.camps.every(c => !window.exKillerCamps || exKillerCamps.camps.every(k => Math.hypot(k.x - c.x, k.z - c.z) >= 200)));
+      ok("every human camp has a campfire to rest at", HC.camps.every(c => CITY_ZONES.includes(c.zone) && /campfire/i.test(c.zone.label)));
+      const c0 = HC.camps[0];
+      if (c0) {
+        const pp = playerGroup.position.clone(), hp = playerHealth;
+        playerGroup.position.set(c0.x, 0, c0.z + 8);
+        HC.tick(0.016);
+        ok("people live in the camp when you come near", c0.people.length === HC.VILLAGERS + HC.GUARDS, c0.people.length);
+        ok("two of them are guards", c0.people.filter(h => h.guard).length === HC.GUARDS);
+        for (let i = 0; i < 300; i++) HC.tick(0.05);
+        ok("villagers stay inside the camp", c0.people.filter(h => !h.guard).every(h => Math.hypot(h.x - c0.x, h.z - c0.z) <= 13));
+        const g = c0.people.find(h => h.guard);
+        const fake = { alive: true, x: g.x + 5, z: g.z, hp: 15, mesh: new THREE.Group(), zone: null, col: null };
+        robots.push(fake);
+        g.timer = 5; HC.tick(0.016);
+        ok("a guard shoots a robot that comes near", !fake.alive);
+        const fi = robots.indexOf(fake); if (fi > -1) robots.splice(fi, 1);
+        playerHealth = 10; c0.lastRest = -1e9; HC.rest(c0);
+        ok("resting at the campfire heals you fully", playerHealth === playerMaxHealth);
+        playerHealth = 10; HC.rest(c0);
+        ok("you have to wait before resting again", playerHealth === 10);
+        playerHealth = hp; updateHealthBar(); c0.lastRest = -1e9;
+        playerGroup.position.copy(pp);
+      }
+    }
+    // ---- XP levels ----
+    if (window.exXPLevels) {
+      const XL = exXPLevels;
+      const want = [50, 100, 150, 200, 250, 300, 350, 400, 500, 600, 700, 900, 1100, 1300, 1500, 1700, 1900, 2100, 2300, 2500];
+      ok("XP needed per level matches the list", want.every((v, i) => XL.xpNeeded(i) === v), want.map((v, i) => XL.xpNeeded(i)).join(","));
+      const sv = { lvl: eliteLevel, xp: exXP, el: eliteCoins, hp: playerHealth, mh: playerMaxHealth, open: window.exupOpen, notif: window.showNotif };
+      window.exupOpen = () => {};
+      eliteLevel = 0; exXP = 0;
+      XL.addXP(49);
+      ok("49 XP is not enough for a level", eliteLevel === 0 && exXP === 49);
+      XL.addXP(1);
+      ok("50 XP levels you up from 0 to 1", eliteLevel === 1 && exXP === 0);
+      XL.addXP(100 + 150 + 30);
+      ok("extra XP carries over through several levels", eliteLevel === 3 && exXP === 30, eliteLevel + "/" + exXP);
+      eliteCoins = 1e9; levelUpElite(); levelUpEliteMax();
+      ok("Elite Coins no longer buy levels", eliteLevel === 3 && eliteCoins === 1e9);
+      ok("there is an XP bar", !!document.getElementById("xpBarFill"));
+      const fakeR = { alive: true, type: ROBOT_TYPES.find(t => t.id === "tank"), x: 9999, z: 9999, mesh: new THREE.Group(), zone: {}, col: null, rewardRange: [1, 1], eliteReward: 0 };
+      const sip0 = sipDollars, rk0 = lifetimeRobotKills;
+      exXP = 0; eliteLevel = 3;
+      try { defeatRobot(fakeR); } catch (e) { }
+      ok("beating a tank gives 25 XP", exXP === 25, exXP);
+      exXP = 0; eliteLevel = 3;
+      try { defeatNPC({ role: "Royal Guard", name: "Test Guard", group: new THREE.Group() }); } catch (e) { }
+      ok("beating a person with no XP gives 15 XP", exXP === 15, exXP);
+      exXP = 0;
+      const rich = { role: "Royal Guard", name: "Test Guard 2", group: new THREE.Group(), xp: 80 };
+      try { defeatNPC(rich); } catch (e) { }
+      ok("beating a person gives you their XP", exXP === 80 && rich.xp === 0, exXP);
+      ok("a killer with no XP gives 15, one with 60 XP gives 60", XL.xpFrom({}) === 15 && XL.xpFrom({ xp: 60 }) === 60);
+      sipDollars = sip0; updateSIP();
+      sipDollars = sip0; lifetimeRobotKills = rk0; updateSIP();
+      eliteLevel = sv.lvl; exXP = sv.xp; eliteCoins = sv.el; updateElite();
+      playerMaxHealth = sv.mh; playerHealth = sv.hp; updateHealthBar();
+      window.exupOpen = sv.open; XL.updateXPBar();
+    }
+    // ---- smart NPCs ----
+    if (window.exSmartNpcs) {
+      const SN = exSmartNpcs;
+      const civ = npcs.find(n => !SN.isFighter(n) && !n.isDown && n.job);
+      if (civ) {
+        const pp = playerGroup.position.clone(), hp = playerHealth, wl = typeof wantedLevel !== "undefined" ? wantedLevel : 0;
+        const dp = window.damagePlayer; window.damagePlayer = () => {};
+        const gp = civ.group.position.clone();
+        playerGroup.position.set(gp.x + 1, 0, gp.z);
+        civ.combatHp = 55; civ.combatMaxHp = 100;
+        const gw = window.getWeaponDamage; window.getWeaponDamage = () => 10;
+        attackNPC(civ);
+        ok("a hurt person runs away instead of fighting", civ.fleeUntil > performance.now() && !civ.angryUntil);
+        const d0 = Math.hypot(civ.group.position.x - playerGroup.position.x, civ.group.position.z - playerGroup.position.z);
+        for (let i = 0; i < 20; i++) exupNpcAngry(civ, 0.1, 0);
+        const d1 = Math.hypot(civ.group.position.x - playerGroup.position.x, civ.group.position.z - playerGroup.position.z);
+        ok("they run away from you", d1 > d0 + 8, d0.toFixed(1) + " -> " + d1.toFixed(1));
+        civ.fleeUntil = 0; civ.combatHp = undefined; civ._saidRun = false; civ.group.position.copy(gp);
+        ok("officers still fight", SN.isFighter({ role: "Officer" }) && !SN.isFighter({ role: "Baker" }));
+        if (window.exXPLevels) {
+          window.damagePlayer = dp; const hp2 = playerHealth, x0 = civ.xp || 0;
+          const pip = window.isPlayerInMenu; window.isPlayerInMenu = () => false;
+          const sp2 = playerGroup.position.clone(); playerGroup.position.set(5000, 0, 5000);
+          playerHealth = 50; damagePlayer(5, civ.name);
+          playerGroup.position.copy(sp2);
+          ok("a person earns XP when they hit you", (civ.xp || 0) === x0 + exXPLevels.NPC_HIT_XP, civ.xp);
+          civ.xp = x0; playerHealth = hp2; window.isPlayerInMenu = pip; window.damagePlayer = () => {};
+        }
+        // trespassing
+        const owner = npcs.find(n => n.home && !n.isDown && !friends.includes(n.name));
+        if (owner) {
+          const og = owner.group.position.clone();
+          owner.angryUntil = 0; owner.fleeUntil = 0;
+          playerGroup.position.set(owner.home.x, 0, owner.home.z);
+          owner.group.position.set(owner.home.x + 5, 0, owner.home.z);
+          SN.tick();
+          ok("the owner warns you first", !owner.angryUntil);
+          const realNow = performance.now; const t0 = realNow.call(performance);
+          performance.now = () => t0 + 4000;
+          try { SN.tick(); } finally { performance.now = realNow; }
+          ok("then attacks if you stay in their yard", owner.angryUntil > t0);
+          owner.angryUntil = 0; owner.combatHp = undefined; owner.group.position.copy(og);
+          if (typeof wantedLevel !== "undefined") wantedLevel = wl;
+        }
+        window.getWeaponDamage = gw; window.damagePlayer = dp;
+        playerGroup.position.copy(pp); playerHealth = hp; updateHealthBar();
+      }
+    }
+    // ---- every being has XP, a level and a tag ----
+    if (window.exBeingStats) {
+      const BS = exBeingStats;
+      ok("level from XP: 0 XP = Lv 0, 50 = Lv 1, 300 = Lv 3", BS.levelOf(0) === 0 && BS.levelOf(50) === 1 && BS.levelOf(300) === 3 && BS.levelOf(299) === 2);
+      BS.ensureXP();
+      ok("every person has XP", npcs.every(n => typeof n.xp === "number"));
+      ok("every robot has XP", robots.every(r => typeof r.xp === "number"));
+      ok("every killer has XP", killers.every(k => typeof k.xp === "number"));
+      const n0 = npcs.find(n => !n.isDown && n.group && n.group.parent);
+      if (n0) {
+        const pp = playerGroup.position.clone();
+        playerGroup.position.set(n0.group.position.x + 3, 0, n0.group.position.z);
+        BS.tick(1);
+        const tag = n0.group.userData.statTag;
+        ok("a person near you shows a level / XP / health tag", !!tag && tag.sp.visible && tag.key.split("|").length === 4, tag && tag.key);
+        playerGroup.position.set(n0.group.position.x + 500, 0, n0.group.position.z);
+        BS.tick(1);
+        ok("the tag hides when you walk away", !tag || !tag.sp.visible);
+        playerGroup.position.copy(pp); BS.tick(1);
+      }
+      window.exRemoteStats = window.exRemoteStats || {};
+      const fakeMesh = new THREE.Group(); scene.add(fakeMesh); fakeMesh.position.copy(playerGroup.position);
+      remotePlayers["__testPlayer"] = { mesh: fakeMesh, inCar: false };
+      exRemoteStats["__testPlayer"] = { hp: 70, maxHp: 100, xp: 120, level: 2 };
+      BS.tick(1);
+      ok("real players show their level, XP and health too", fakeMesh.userData.statTag && fakeMesh.userData.statTag.key === "2|120|70|100", fakeMesh.userData.statTag && fakeMesh.userData.statTag.key);
+      delete remotePlayers["__testPlayer"]; delete exRemoteStats["__testPlayer"]; scene.remove(fakeMesh);
+    }
+    // ---- safe zone ----
+    if (window.exSafeZone) {
+      const Z = exSafeZone, pp = playerGroup.position.clone(), hp = playerHealth;
+      const pim = window.isPlayerInMenu; window.isPlayerInMenu = () => false;
+      playerGroup.position.set(Z.SZ.x + 5, 0, Z.SZ.z);
+      ok("the start area is a safe zone", Z.playerSafe());
+      playerHealth = 50; damagePlayer(20, "Test");
+      ok("nobody can hurt you in the safe zone", playerHealth === 50, playerHealth);
+      const civ = npcs.find(n => !n.isDown && n.group);
+      const hp0 = civ && civ.combatHp;
+      if (civ) { attackNPC(civ); ok("you can't fight in the safe zone", civ.combatHp === hp0); }
+      const fr = { alive: true, x: Z.SZ.x + 3, z: Z.SZ.z, mesh: new THREE.Group(), zone: null };
+      robots.push(fr); Z.tick();
+      ok("robots get pushed out of the safe zone", Math.hypot(fr.x - Z.SZ.x, fr.z - Z.SZ.z) > Z.SZ.r);
+      robots.splice(robots.indexOf(fr), 1);
+      playerGroup.position.set(Z.SZ.x + 200, 0, Z.SZ.z);
+      ok("outside the zone you are not safe", !Z.playerSafe());
+      playerHealth = 50; damagePlayer(20, "Test");
+      ok("outside the zone you can get hurt", playerHealth < 50, playerHealth);
+      window.isPlayerInMenu = pim; playerHealth = hp; updateHealthBar(); playerGroup.position.copy(pp); Z.tick();
+    }
+    // ---- blocking ----
+    if (window.exBlock) {
+      const B = exBlock, pp = playerGroup.position.clone(), hp = playerHealth, pim = window.isPlayerInMenu, ic = inCar, ps = playerSeated;
+      window.isPlayerInMenu = () => false; inCar = false; playerSeated = false;
+      playerGroup.position.set(5000, 0, 5000);
+      const r1 = B.blockedAmount(40, 1, 100);
+      ok("a normal block stops 75% of a hit", r1.through === 10 && r1.used === 30, JSON.stringify(r1));
+      ok("a perfect block stops all of it", B.blockedAmount(40, 0.1, 100).through === 0);
+      const r3 = B.blockedAmount(40, 1, 10);
+      ok("a weak guard breaks and lets more through", r3.broke && r3.through === 30, JSON.stringify(r3));
+      B.stopBlock(); B.st.guard = B.GUARD_MAX; B.st.brokenUntil = 0;
+      playerHealth = 100; damagePlayer(40, "Test"); const lost0 = 100 - playerHealth;
+      B.startBlock(); B.st.since = performance.now() / 1000 - 1;
+      ok("holding block means you are blocking", B.blocking());
+      playerHealth = 100; damagePlayer(40, "Test"); const lost1 = 100 - playerHealth;
+      ok("blocking takes much less damage", lost1 < lost0 && lost1 <= Math.ceil(lost0 / 4) + 1, lost0 + " vs " + lost1);
+      ok("blocking uses up the guard bar", B.st.guard === B.GUARD_MAX - 30, B.st.guard);
+      playerHealth = 100; damagePlayer(10, "starving");
+      ok("starving can't be blocked", playerHealth < 100, playerHealth);
+      const w0 = B.SLOW; ok("you walk slower while blocking", exupWeightMult() <= w0 + 1e-9, exupWeightMult());
+      let swung = false; const tsw = window.triggerSwing, tcs = window.tryCombatSwing;
+      window.triggerSwing = () => { swung = true; }; window.tryCombatSwing = () => { swung = true; return true; };
+      tryFightKey(); ok("you can't attack while blocking", !swung);
+      B.stopBlock(); tryFightKey(); ok("you can attack again after letting go", swung);
+      window.triggerSwing = tsw; window.tryCombatSwing = tcs;
+      B.startBlock(); B.st.since = 0; B.st.guard = 5; playerHealth = 100; damagePlayer(40, "Test");
+      ok("guard breaks when it runs out", B.st.brokenUntil > performance.now() / 1000 && !B.blocking());
+      B.stopBlock(); B.st.guard = B.GUARD_MAX; B.st.brokenUntil = 0; B.tick(0.016);
+      ok("phones get a BLOCK button", !!document.getElementById("mobileBlockBtn"));
+      window.isPlayerInMenu = pim; inCar = ic; playerSeated = ps; playerHealth = hp; updateHealthBar(); playerGroup.position.copy(pp);
+    }
+    // ---- no growing up ----
+    { const pt = playTimeSeconds; playTimeSeconds = 0; tickGrowth(0.016);
+      ok("no growing up: you are always full size", playerGroup.scale.x === 1, playerGroup.scale.x);
+      ok("no growing up: the size label is gone", document.getElementById("growthHud").style.display === "none");
+      playTimeSeconds = pt; }
+    // ---- touch screen ----
+    if (window.exTouch) {
+      const T = exTouch, ic = inCar; inCar = false; T.update();
+      ok("phones get a FIGHT button", !!T.fightBtn && T.fightBtn.style.display === "flex", T.fightBtn && T.fightBtn.style.display);
+      let hit = false; const tfk = window.tryFightKey; window.tryFightKey = () => { hit = true; };
+      T.fightBtn.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+      ok("the FIGHT button fights", hit); window.tryFightKey = tfk;
+      const X = exbuildInternals, pp = playerGroup.position.clone();
+      playerGroup.position.set(4000, 0, 4000);
+      X.give("wall", "wood", 1); X.startPlace("wall", "wood", 1);
+      window.dispatchEvent(new TouchEvent("touchstart", { bubbles: true })); T.update();
+      ok("build mode shows ROTATE / PLACE / CANCEL on touch", T.placing() && T.bar.style.display === "flex", T.bar.style.display);
+      ok("the FIGHT button hides while placing", T.fightBtn.style.display === "none");
+      const before = X.have("wall", "wood", 1);
+      renderer.domElement.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      ok("dragging a finger to look around doesn't place the wall", T.placing() && X.have("wall", "wood", 1) === before);
+      document.getElementById("mobileBuildRotate").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+      ok("ROTATE keeps placing", T.placing());
+      document.getElementById("mobileBuildCancel").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+      T.update(); ok("CANCEL stops placing", !T.placing() && T.bar.style.display === "none");
+      const tc = document.querySelector("#mobileControls > div:not(#joyBase)");
+      const small = [...document.querySelectorAll("#mobileControls > div")].filter(d => d.id !== "joyBase" && d.id !== "mobileFightBtn" && d.id !== "mobileBlockBtn").length;
+      ok("phone controls exist", !!tc && small >= 6, small);
+      playerGroup.position.copy(pp); inCar = ic;
+    }
     // ---- wheels + car seats ----
     const car = new THREE.Group(); const body = new THREE.Mesh(new THREE.BoxGeometry(2, 1.2, 4), mat(0xff0000)); body.position.y = 0.8; car.add(body);
     const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.4, 10), mat(0x111111)); wh.rotation.z = Math.PI / 2; wh.position.set(1, 0.5, 1.4); car.add(wh);

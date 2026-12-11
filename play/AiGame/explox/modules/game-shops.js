@@ -1203,17 +1203,12 @@ function levelUpBodyguard(id) {
 // adopted child, on its own slower clock) every frame; only fires the "you grew!" notif and a
 // re-save on an ACTUAL stage change, not every frame. ───────────────────────────────────────
 function tickGrowth(dt) {
+  // He asked to remove growing up: you are always full size now. Play time still counts.
   playTimeSeconds += dt;
-  const stage = growthStageFor(playTimeSeconds);
-  if (playerGroup) playerGroup.scale.setScalar(stage.scale);
-  if (stage.id !== lastGrowthStageId) {
-    lastGrowthStageId = stage.id;
-    showNotif(`${stage.emoji} You grew up! You're a ${stage.label} now.`);
-    sfx.earn();
-    saveCurrentUser();
-  }
+  if (playerGroup) playerGroup.scale.setScalar(1);
+  lastGrowthStageId = 'adult';
   const hud = document.getElementById('growthHud');
-  if (hud) hud.textContent = `${stage.emoji} ${stage.label} Size`;
+  if (hud && hud.style.display !== 'none') hud.style.display = 'none';
 
   if (familyKidAdopted && familyKidGroup) {
     const schoolAge = ['kid','teen'].includes(growthStageFor(familyKidPlayTime).id);

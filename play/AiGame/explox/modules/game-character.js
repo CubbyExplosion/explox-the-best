@@ -1827,6 +1827,7 @@ async function syncPresence(t) {
       bio: playerBio,
       totalKills: (lifetimeCitizensDefeated||0) + (lifetimeCopsDefeated||0) + (lifetimeRobotKills||0) + (lifetimeRogueKills||0) + (typeof ffaKills!=='undefined'?ffaKills:0),
       robotLevel: Number.isFinite(eliteLevel) ? eliteLevel : 'Infinity',
+      hp: Math.round(playerHealth), maxHp: playerMaxHealth, xp: Math.floor(window.exXP || 0), // shown over your head to other players (game-being-stats.js)
       killers: visibleKillers,
       buddy: (buddyOwned && buddySpecies) ? { species: buddySpecies, colors: buddyColors } : null,
       bodyguardCount: bodyguards.length
@@ -1845,6 +1846,7 @@ async function syncPresence(t) {
     const seenParkedCars = new Set();
     others.forEach(o => {
       seen.add(o.name);
+      (window.exRemoteStats = window.exRemoteStats || {})[o.name] = { hp: o.hp, maxHp: o.maxHp, xp: o.xp, level: o.robotLevel };
       const wantCar = !!o.inCar;
       let rp = remotePlayers[o.name];
       if(!rp) {
