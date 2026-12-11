@@ -2139,7 +2139,7 @@ function defeatNPC(npc) {
   buildGrave(npc.name, x, z);
   queueEarning(pay, 0, `Defeated ${npc.name}`);
   if (isCop) lifetimeCopsDefeated++; else lifetimeCitizensDefeated++;
-  showNotif(`💥 ...🪦 Nobody's noticed yet.`);
+  // (his ask) no "Nobody's noticed yet" popup any more
   // Nobody finds out right away — the wanted level (and the officers reacting to it) only
   // kicks in after a real delay, instead of instantly like the old knockdown-only version did.
   const delaySec = 15 + Math.random() * 20;
