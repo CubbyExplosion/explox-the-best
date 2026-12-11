@@ -1842,6 +1842,11 @@ let _slScene = null;
 // ---- 3D loading scene (his ask: "make the loading 3D") ----
 // Blocky 3D people walking in slow motion through a little night park while the camera
 // slowly drifts around them. Falls back to the flat 2D scene if WebGL is not available.
+// Christmas time (December 1 to January 6, or localStorage.exmas_force = "1" for testing)
+window.exIsChristmas = function () {
+  try { if (localStorage.getItem('exmas_force') === '1') return true; } catch (e) { }
+  const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+};
 let _sl3 = null;
 function startLoadingScene() {
   const cv = document.getElementById('serverLoadingScene');
@@ -1895,6 +1900,13 @@ function buildLoadingScene3D(cv) {
     const pl = new THREE.PointLight(0xffe6a0, 0.7, 11); pl.position.y = 3.3; g.add(pl);
     g.position.set(Math.cos(a) * 9, 0, Math.sin(a) * 9); scene.add(g); }
 
+  // falling snow at Christmas
+  let snowPts = null, snowPos = null;
+  if (window.exIsChristmas && window.exIsChristmas()) {
+    snowPos = new Float32Array(500 * 3); for (let i = 0; i < 500; i++) { snowPos[i * 3] = R(-26, 26); snowPos[i * 3 + 1] = R(0, 16); snowPos[i * 3 + 2] = R(-26, 26); }
+    const sgm = new THREE.BufferGeometry(); sgm.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+    snowPts = new THREE.Points(sgm, new THREE.PointsMaterial({ color: 0xffffff, size: 0.18 })); scene.add(snowPts);
+  }
   // blocky people with bending knees and elbows
   const SK = [0xf5c89a, 0xc98e5a, 0x8d5a3b, 0xffdcb5, 0xe0ac69, 0x6b4226];
   const SH = [0x2196f3, 0xe53935, 0x43a047, 0xfdd835, 0x8e24aa, 0xff7043, 0x00acc1, 0xeeeeee, 0x546e7a];
@@ -1924,6 +1936,11 @@ function buildLoadingScene3D(cv) {
     if (Math.random() < 0.3) { const lg = box(0.4, 0.5, 0.08, hr); lg.position.set(0, 0.05, -0.2); head.add(lg); }
     const eyeM = mat(0x111111); [-0.09, 0.09].forEach(ex => { const e = box(0.05, 0.05, 0.02, eyeM); e.position.set(ex, 0.24, 0.195); head.add(e); });
     const mouth = box(0.12, 0.025, 0.02, mat(0x8a4b3d)); mouth.position.set(0, 0.1, 0.195); head.add(mouth);
+    if (window.exIsChristmas && window.exIsChristmas()) {   // Santa hat
+      const hb = box(0.5, 0.12, 0.5, mat(0xfafafa)); hb.position.y = 0.53; head.add(hb);
+      const hc = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 8), mat(0xd32f2f)); hc.position.set(0, 0.84, 0); hc.rotation.z = 0.15; head.add(hc);
+      const hp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat(0xfafafa)); hp.position.set(0.08, 1.12, 0); head.add(hp);
+    }
     const sword = Math.random() < 0.15;
     if (sword) { const sg2 = new THREE.Group(); const h2 = box(0.05, 0.12, 0.05, mat(0x7a5230)); sg2.add(h2);
       const bl = box(0.05, 0.7, 0.03, mat(0xcfd8e3)); bl.position.y = -0.4; sg2.add(bl); sg2.position.set(0, -0.36, 0.05); arms[1].el.add(sg2); }
@@ -1970,6 +1987,7 @@ function buildLoadingScene3D(cv) {
       if (p.wave > 0) { p.arms[1].sp.rotation.x = -2.9; p.arms[1].sp.rotation.z = -0.25; p.arms[1].el.rotation.x = -0.35 + Math.sin(t * 3.2) * 0.5; }
       p.head.rotation.y = p.lookNow * 0.75; p.head.rotation.x = Math.sin(t * 0.8 + p.ph) * 0.04;
     });
+    if (snowPts) { for (let i = 0; i < 500; i++) { snowPos[i * 3 + 1] -= dt * 1.1; snowPos[i * 3] += Math.sin(t + i) * dt * 0.15; if (snowPos[i * 3 + 1] < 0) snowPos[i * 3 + 1] = 16; } snowPts.geometry.attributes.position.needsUpdate = true; }
     camA += dt * 0.16;
     const rad = 13 + Math.sin(t * 0.2) * 2.5;
     camera.position.set(Math.sin(camA) * rad, 2.5 + Math.sin(t * 0.33) * 0.6, Math.cos(camA) * rad);
