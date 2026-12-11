@@ -1451,6 +1451,27 @@ async function fetchWithTimeout(url, opts, timeoutMs) {
   }
 }
 
+// Real bug (his report: "when the online accounts load sometimes errors occur"): the free
+// server sleeps, and waking it can take 30-60 s. Reads used a 4 s timeout, so they failed
+// while it was still waking up. GETs now retry for up to ~90 s in total.
+async function fetchRetry(url, opts, tries, eachMs) {
+  let last = null;
+  for (let i = 0; i < (tries || 4); i++) {
+    try {
+      const r = await fetchWithTimeout(url, opts, eachMs || 25000);
+      if (r.status < 500) return r;
+      last = r;
+    } catch (e) { last = null; }
+    if (i < (tries || 4) - 1) {
+      const tip = document.getElementById('serverLoadingTip');
+      if (tip) tip.textContent = 'Still waking the server up... (try ' + (i + 2) + ')';
+      await new Promise(res => setTimeout(res, 1500));
+    }
+  }
+  if (last) return last;
+  throw new Error('server unreachable');
+}
+
 function showServerMsg(text) {
   const el = document.getElementById('serverStatusMsg');
   if(el) el.textContent = text || '';
@@ -1492,7 +1513,9 @@ async function setServerMode(mode) {
     // doesn't look frozen.
     showServerMsg('🔄 Checking server (can take up to a minute if it was asleep)...');
     let up = false;
-    try { up = (await fetchWithTimeout(EXPLOX_ONLINE_URL + '/api/health', {}, 45000)).ok; } catch(e) {}
+    showServerLoadingBar('Waking up the server...');
+    try { up = (await fetchRetry(EXPLOX_ONLINE_URL + '/api/health', {}, 4, 25000)).ok; } catch(e) {}
+    hideServerLoadingBar();
     if(!up) {
       showServerMsg('😴 Sorry, the server is currently off. Please come again later or play Offline!');
       return;
@@ -1519,15 +1542,18 @@ async function loadLoginScreen() {
   if(serverMode === 'online') {
     list.innerHTML = '<div id="noAccounts">Loading accounts...</div>';
     let serverUsers = null;
+    showServerLoadingBar('Loading accounts...');
     try {
-      const r = await fetchWithTimeout(EXPLOX_ONLINE_URL + '/api/users', {}, 4000);
+      const r = await fetchRetry(EXPLOX_ONLINE_URL + '/api/users', {}, 4, 25000);
       if(r.ok) serverUsers = await r.json();
     } catch(e) {}
+    hideServerLoadingBar();
     if(!serverUsers) {
-      showServerMsg('😴 Sorry, the server is currently off. Please come again later or play Offline!');
-      list.innerHTML = '<div id="noAccounts">Server unavailable — try Offline.</div>';
+      showServerMsg('Could not reach the server. Press "Try again", or play Offline.');
+      list.innerHTML = '<div id="noAccounts">Server not answering. <button type="button" onclick="loadLoginScreen()" style="margin-left:6px;padding:4px 10px;border-radius:8px;cursor:pointer;">Try again</button></div>';
       return;
     }
+    showServerMsg('');
     names  = serverUsers.map(u => u.name);
     sipFor = name => { const u = serverUsers.find(x => x.name === name); return u ? u.sip : 0; };
     // The online account list only gets {name, sip} from the server (see /api/users) — showing a
@@ -1802,6 +1828,8 @@ function showServerLoadingBar(message) {
   document.getElementById('serverLoadingMsg').textContent = message || 'Connecting to the server...';
   bar.style.width = '0%';
   overlay.style.display = 'flex';
+  startLoadingScene();
+  const tip = document.getElementById('serverLoadingTip'); if (tip) tip.textContent = 'The server can take up to a minute to wake up. Hang tight!';
   const start = Date.now();
   clearInterval(_serverLoadingTimer);
   _serverLoadingTimer = setInterval(() => {
@@ -1809,13 +1837,83 @@ function showServerLoadingBar(message) {
     bar.style.width = pct + '%';
   }, 200);
 }
+// Loading scene (his ask): Explox characters moving in slow motion behind the loading box.
+let _slScene = null;
+function startLoadingScene() {
+  const cv = document.getElementById('serverLoadingScene');
+  if (!cv || _slScene) return;
+  const ctx = cv.getContext('2d');
+  const SK = ['#f5c89a', '#c98e5a', '#8d5a3b', '#ffdcb5', '#e0ac69'];
+  const SH = ['#2196F3', '#e53935', '#43a047', '#fdd835', '#8e24aa', '#ff7043', '#00acc1', '#ffffff'];
+  const PA = ['#333333', '#1e3a8a', '#4e342e', '#263238', '#5d4037'];
+  const HR = ['#3a1f0a', '#000000', '#d4a017', '#8b4513', '#c0392b'];
+  const ACT = ['walk', 'walk', 'run', 'jump', 'wave', 'sword'];
+  const people = [];
+  const make = (x) => ({ x: x, s: 0.7 + Math.random() * 0.7, dir: Math.random() < 0.5 ? 1 : -1, ph: Math.random() * 6.28,
+    sk: SK[Math.floor(Math.random() * SK.length)], sh: SH[Math.floor(Math.random() * SH.length)],
+    pa: PA[Math.floor(Math.random() * PA.length)], hr: HR[Math.floor(Math.random() * HR.length)],
+    act: ACT[Math.floor(Math.random() * ACT.length)], lane: Math.random() });
+  const stars = Array.from({ length: 70 }, () => [Math.random(), Math.random() * 0.6, Math.random() * 1.6 + 0.4]);
+  for (let i = 0; i < 9; i++) people.push(make(Math.random()));
+  const drawPerson = (p, W, H, t) => {
+    const ground = H * (0.74 + p.lane * 0.16), sc = (H / 520) * p.s * (0.8 + p.lane * 0.5);
+    const slow = p.act === 'run' ? 1.6 : 1;                       // everyone moves in slow motion
+    const sw = Math.sin(t * 1.3 * slow + p.ph);                   // leg / arm swing
+    const jump = p.act === 'jump' ? Math.max(0, Math.sin(t * 0.9 + p.ph)) * 40 * sc : 0;
+    const x = p.x * W, y = ground - jump;
+    ctx.save(); ctx.translate(x, y); ctx.scale(p.dir * sc, sc);
+    // shadow
+    ctx.globalAlpha = 0.25; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(0, jump / sc, 20, 5, 0, 0, 6.28); ctx.fill(); ctx.globalAlpha = 1;
+    const leg = (a, col) => { ctx.save(); ctx.translate(0, -40); ctx.rotate(a); ctx.fillStyle = col; ctx.fillRect(-5, 0, 10, 38); ctx.fillStyle = '#4e3b2a'; ctx.fillRect(-6, 34, 13, 6); ctx.restore(); };
+    leg(-sw * 0.5, p.pa); leg(sw * 0.5, p.pa);
+    ctx.fillStyle = p.sh; ctx.fillRect(-12, -82, 24, 44);           // body
+    const arm = (a, front) => { ctx.save(); ctx.translate(0, -78); ctx.rotate(a); ctx.fillStyle = p.sh; ctx.fillRect(-4, 0, 8, 18); ctx.fillStyle = p.sk; ctx.fillRect(-4, 18, 8, 14);
+      if (front && p.act === 'sword') { ctx.fillStyle = '#7a5230'; ctx.fillRect(-2, 28, 4, 8); ctx.fillStyle = '#cfd8dc'; ctx.fillRect(-2, 36, 4, 30); }
+      ctx.restore(); };
+    let aBack = sw * 0.6, aFront = -sw * 0.6;
+    if (p.act === 'wave') aFront = -2.6 + Math.sin(t * 2 + p.ph) * 0.35;
+    if (p.act === 'sword') aFront = -1.2 + Math.sin(t * 1.1 + p.ph) * 1.1;
+    arm(aBack, false);
+    ctx.fillStyle = p.sk; ctx.fillRect(-11, -106, 22, 22);           // head
+    ctx.fillStyle = p.hr; ctx.fillRect(-12, -110, 24, 8); ctx.fillRect(-12, -110, 6, 16);
+    ctx.fillStyle = '#111'; ctx.fillRect(4, -98, 3, 3);                // eye
+    arm(aFront, true);
+    ctx.restore();
+  };
+  let last = performance.now(), t = 0;
+  const frame = (now) => {
+    if (!_slScene) return;
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+    const W = cv.clientWidth || innerWidth, H = cv.clientHeight || innerHeight;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b1026'); g.addColorStop(0.6, '#1c2a5a'); g.addColorStop(1, '#2d5a3a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    stars.forEach(s => { ctx.globalAlpha = 0.4 + 0.4 * Math.sin(t * 0.8 + s[0] * 20); ctx.fillStyle = '#fff'; ctx.fillRect(s[0] * W, s[1] * H, s[2], s[2]); });
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#2f6b3c'; ctx.fillRect(0, H * 0.72, W, H * 0.28);
+    ctx.fillStyle = '#285c33'; for (let i = 0; i < 12; i++) ctx.fillRect(((i * 137 + t * 6) % (W + 80)) - 40, H * 0.72, 40, 4);
+    people.sort((a, b) => a.lane - b.lane);
+    people.forEach(p => {
+      const sp = (p.act === 'run' ? 0.022 : p.act === 'wave' || p.act === 'sword' ? 0.006 : 0.012) * p.s; // slow motion speeds
+      p.x += p.dir * sp * dt;
+      if (p.x > 1.08) p.x = -0.08; if (p.x < -0.08) p.x = 1.08;
+      drawPerson(p, W, H, t);
+    });
+    // soft slow-mo vignette
+    ctx.fillStyle = 'rgba(11,16,38,0.18)'; ctx.fillRect(0, 0, W, H);
+    requestAnimationFrame(frame);
+  };
+  _slScene = true; requestAnimationFrame(frame);
+}
+function stopLoadingScene() { _slScene = null; }
+
 function hideServerLoadingBar() {
   clearInterval(_serverLoadingTimer);
   _serverLoadingTimer = null;
   const bar = document.getElementById('serverLoadingBarFill');
   const overlay = document.getElementById('serverLoadingOverlay');
   if (bar) bar.style.width = '100%';
-  setTimeout(() => { if (overlay) overlay.style.display = 'none'; }, 150); // brief flash to full so it reads as "done", not an abrupt cutoff
+  setTimeout(() => { if (overlay && !_serverLoadingTimer) { overlay.style.display = 'none'; stopLoadingScene(); } }, 150); // brief flash to full so it reads as "done", not an abrupt cutoff
 }
 
 let _pendingLogin = null;
@@ -1895,10 +1993,21 @@ async function doLogin(name) {
     // Pull the server's copy into localStorage first, so the rest of this
     // function (and every other place in the game that reads getUserData)
     // works completely unchanged, whether we're online or offline.
+    // Loading your save (the "after" part of the loading screen). If the server can't be
+    // reached at all, stop instead of playing on an old local copy, which could later be
+    // saved over your real online save.
+    showServerLoadingBar('Loading your character...');
+    let reached = false;
     try {
-      const r = await fetchWithTimeout(EXPLOX_ONLINE_URL + '/api/user/' + encodeURIComponent(name), {}, 4000);
+      const r = await fetchRetry(EXPLOX_ONLINE_URL + '/api/user/' + encodeURIComponent(name), {}, 4, 25000);
+      reached = true;
       if(r.ok) localStorage.setItem('explox_user_' + name, JSON.stringify(await r.json()));
-    } catch(e) { /* no save on the server yet, or it dropped mid-fetch — fall back to local copy */ }
+    } catch(e) { /* server not reachable */ }
+    hideServerLoadingBar();
+    if(!reached) {
+      showServerMsg('Could not load your save from the server. Please try again in a minute.');
+      return;
+    }
   }
   currentUser = name;
   refreshAdminTabVisibility(); // "commands only for me" — shows the ADMIN tab only for ADMIN_ACCOUNTS (game-admin.js)
