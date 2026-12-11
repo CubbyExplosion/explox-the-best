@@ -1364,7 +1364,7 @@ function saveCurrentUser() {
     unpaidBills: unpaidBills, lastBillCheck: lastBillCheck, hasSeenGuide: hasSeenGuide,
     hasBusinessLicense: hasBusinessLicense, businessLicenseInfo: businessLicenseInfo, approvedPermits: approvedPermits,
     myStocks: myStocks, ffaKills: ffaKills, eatingCompBests: eatingCompBests,
-    eliteLevel: eliteLevel, playerXP: window.exXP || 0, exUp: window.EXUP, exBuild: window.EXBUILD, activeQuests: activeQuests, mobDifficulty: mobDifficulty,
+    eliteLevel: eliteLevel, playerXP: window.exXP || 0, exUp: window.EXUP, exBuild: window.EXBUILD, exXmas: window.EXXMAS, activeQuests: activeQuests, mobDifficulty: mobDifficulty,
     lifetimeRobotKills: lifetimeRobotKills, lifetimeRogueKills: lifetimeRogueKills, lifetimeWarHits: lifetimeWarHits,
     killerDefeats: killerDefeats,
     totalKills: totalKills, wrathTriggerCount: wrathTriggerCount, divineJudgmentServed: divineJudgmentServed,
@@ -1839,7 +1839,148 @@ function showServerLoadingBar(message) {
 }
 // Loading scene (his ask): Explox characters moving in slow motion behind the loading box.
 let _slScene = null;
+// ---- 3D loading scene (his ask: "make the loading 3D") ----
+// Blocky 3D people walking in slow motion through a little night park while the camera
+// slowly drifts around them. Falls back to the flat 2D scene if WebGL is not available.
+let _sl3 = null;
 function startLoadingScene() {
+  const cv = document.getElementById('serverLoadingScene');
+  if (!cv || _slScene) return;
+  try {
+    if (typeof THREE === 'undefined') throw new Error('no three');
+    if (!_sl3) _sl3 = buildLoadingScene3D(cv);
+    _slScene = true;
+    _sl3.run();
+  } catch (e) {
+    console.warn('3D loading scene unavailable, using 2D', e);
+    _sl3 = null; _slScene = null;
+    try { startLoadingScene2D(); } catch (e2) { /* no scene is fine */ }
+  }
+}
+function buildLoadingScene3D(cv) {
+  const R = (a, b) => a + Math.random() * (b - a), P = a => a[Math.floor(Math.random() * a.length)];
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b1026);
+  scene.fog = new THREE.Fog(0x0b1026, 16, 52);
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 200);
+  scene.add(new THREE.HemisphereLight(0x8fa8ff, 0x1d3a26, 0.85));
+  const moonLight = new THREE.DirectionalLight(0xcfd8ff, 0.8); moonLight.position.set(-12, 22, 10); scene.add(moonLight);
+  const mat = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0x000000 });
+  const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+
+  // ground, moon, stars
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), mat(0x2f6b3c)); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(5, 160), mat(0x6b6354)); path.rotation.x = -Math.PI / 2; path.position.y = 0.01; scene.add(path);
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16), new THREE.MeshBasicMaterial({ color: 0xf4f1d8, fog: false })); moon.position.set(-30, 30, -60); scene.add(moon);
+  const sp = new Float32Array(300 * 3); for (let i = 0; i < 300; i++) { const a = R(0, 6.28), e = R(0.15, 1.3), r = 90; sp[i * 3] = Math.cos(a) * Math.cos(e) * r; sp[i * 3 + 1] = Math.sin(e) * r + 5; sp[i * 3 + 2] = Math.sin(a) * Math.cos(e) * r; }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.5, fog: false })));
+
+  // trees, houses and lamps around the park
+  const away = () => { let x, z; do { x = R(-34, 34); z = R(-34, 34); } while (Math.hypot(x, z) < 11); return [x, z]; };
+  for (let i = 0; i < 26; i++) { const [x, z] = away(), s = R(0.8, 1.5), t = new THREE.Group();
+    const k = box(0.35, 1.4, 0.35, mat(0x5b3a1e)); k.position.y = 0.7; t.add(k);
+    const l = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.6, 7), mat(P([0x2a7a3c, 0x23693a, 0x2f8a46]))); l.position.y = 2.4; t.add(l);
+    t.scale.setScalar(s); t.position.set(x, 0, z); scene.add(t); }
+  for (let i = 0; i < 5; i++) { const [x, z] = away(), g = new THREE.Group(), w = R(4, 6), h = R(3, 5);
+    const b = box(w, h, w, mat(P([0x9aa7c4, 0xc7b79a, 0xa68ca6, 0x8fb5b0]))); b.position.y = h / 2; g.add(b);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.85, 1.8, 4), mat(0x7a3b34)); roof.position.y = h + 0.9; roof.rotation.y = Math.PI / 4; g.add(roof);
+    for (let k = 0; k < 3; k++) { const wd = box(0.8, 0.9, 0.1, new THREE.MeshBasicMaterial({ color: 0xffe08a })); wd.position.set(-w / 2 + 1 + k * (w - 2) / 2, h * 0.55, w / 2 + 0.05); g.add(wd); }
+    g.position.set(x, 0, z); g.rotation.y = Math.atan2(-x, -z) + R(-0.4, 0.4); scene.add(g); }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, g = new THREE.Group();
+    const pole = box(0.12, 3.2, 0.12, mat(0x333a4a)); pole.position.y = 1.6; g.add(pole);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff1b0 })); bulb.position.y = 3.3; g.add(bulb);
+    const pl = new THREE.PointLight(0xffe6a0, 0.7, 11); pl.position.y = 3.3; g.add(pl);
+    g.position.set(Math.cos(a) * 9, 0, Math.sin(a) * 9); scene.add(g); }
+
+  // blocky people with bending knees and elbows
+  const SK = [0xf5c89a, 0xc98e5a, 0x8d5a3b, 0xffdcb5, 0xe0ac69, 0x6b4226];
+  const SH = [0x2196f3, 0xe53935, 0x43a047, 0xfdd835, 0x8e24aa, 0xff7043, 0x00acc1, 0xeeeeee, 0x546e7a];
+  const PA = [0x333333, 0x1e3a8a, 0x4e342e, 0x263238, 0x5d4037, 0x37474f];
+  const HR = [0x3a1f0a, 0x111111, 0xd4a017, 0x8b4513, 0xc0392b, 0x777777];
+  function makePerson() {
+    const sk = mat(P(SK)), sh = mat(P(SH)), pa = mat(P(PA)), hr = mat(P(HR)), shoe = mat(0x3b2c20);
+    const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+    const tall = R(0.9, 1.12), wide = R(0.92, 1.1); root.scale.set(wide, tall, wide);
+    const torso = box(0.52, 0.72, 0.3, sh); torso.position.y = 1.38; body.add(torso);
+    const hipPivot = (x) => { const hp = new THREE.Group(); hp.position.set(x, 1.02, 0); body.add(hp);
+      const th = box(0.21, 0.5, 0.24, pa); th.position.y = -0.25; hp.add(th);
+      const kn = new THREE.Group(); kn.position.y = -0.5; hp.add(kn);
+      const sn = box(0.19, 0.5, 0.22, pa); sn.position.y = -0.25; kn.add(sn);
+      const ft = box(0.22, 0.12, 0.34, shoe); ft.position.set(0, -0.52, 0.05); kn.add(ft);
+      return { hp, kn }; };
+    const armPivot = (x) => { const sp2 = new THREE.Group(); sp2.position.set(x, 1.7, 0); body.add(sp2);
+      const ua = box(0.16, 0.36, 0.17, sh); ua.position.y = -0.18; sp2.add(ua);
+      const el = new THREE.Group(); el.position.y = -0.36; sp2.add(el);
+      const fa = box(0.14, 0.34, 0.15, sk); fa.position.y = -0.17; el.add(fa);
+      return { sp: sp2, el }; };
+    const legs = [hipPivot(-0.14), hipPivot(0.14)], arms = [armPivot(-0.36), armPivot(0.36)];
+    const head = new THREE.Group(); head.position.y = 1.74; body.add(head);
+    const hd = box(0.38, 0.38, 0.38, sk); hd.position.y = 0.2; head.add(hd);
+    const hair = box(0.4, 0.14, 0.4, hr); hair.position.y = 0.43; head.add(hair);
+    const back = box(0.4, 0.36, 0.1, hr); back.position.set(0, 0.24, -0.16); head.add(back);
+    if (Math.random() < 0.3) { const lg = box(0.4, 0.5, 0.08, hr); lg.position.set(0, 0.05, -0.2); head.add(lg); }
+    const eyeM = mat(0x111111); [-0.09, 0.09].forEach(ex => { const e = box(0.05, 0.05, 0.02, eyeM); e.position.set(ex, 0.24, 0.195); head.add(e); });
+    const mouth = box(0.12, 0.025, 0.02, mat(0x8a4b3d)); mouth.position.set(0, 0.1, 0.195); head.add(mouth);
+    const sword = Math.random() < 0.15;
+    if (sword) { const sg2 = new THREE.Group(); const h2 = box(0.05, 0.12, 0.05, mat(0x7a5230)); sg2.add(h2);
+      const bl = box(0.05, 0.7, 0.03, mat(0xcfd8e3)); bl.position.y = -0.4; sg2.add(bl); sg2.position.set(0, -0.36, 0.05); arms[1].el.add(sg2); }
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; root.add(shadow);
+    scene.add(root);
+    return { root, body, legs, arms, head, sword, x: R(-12, 12), z: R(-12, 12), h: R(0, 6.28), pace: R(0.75, 1.15), cyc: R(0, 6.28), state: 'walk', timer: R(4, 12), look: 0, lookNow: 0, wave: 0, ph: R(0, 6.28) };
+  }
+  const people = []; for (let i = 0; i < 9; i++) people.push(makePerson());
+
+  const SLOW = 0.45;
+  let last = 0, t = 0, camA = R(0, 6.28);
+  let cur = null;
+  function frame(now, tok) {
+    if (!_slScene || tok !== cur) return;
+    const dt = Math.min(0.05, (now - last) / 1000) * SLOW; last = now; t += dt;
+    const W = cv.clientWidth || innerWidth, H = cv.clientHeight || innerHeight;
+    if (cv.width !== Math.round(W * renderer.getPixelRatio()) || cv.height !== Math.round(H * renderer.getPixelRatio())) { renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
+    people.forEach(p => {
+      p.timer -= dt; p.wave = Math.max(0, p.wave - dt);
+      if (p.state === 'walk') {
+        p.cyc += dt * 5.2 * p.pace;
+        const sp = 1.4 * p.pace;
+        p.x += Math.sin(p.h) * sp * dt; p.z += Math.cos(p.h) * sp * dt;
+        const far = Math.hypot(p.x, p.z) > 17;
+        if (far) { const want = Math.atan2(-p.x, -p.z); let d = ((want - p.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI; p.h += Math.max(-1.6 * dt, Math.min(1.6 * dt, d)); }
+        else p.h += Math.sin(t * 0.4 + p.ph) * 0.12 * dt;
+        p.lookNow += (0 - p.lookNow) * Math.min(1, dt * 4);
+        if (p.timer <= 0) { p.state = 'stop'; p.timer = R(2, 5); if (Math.random() < 0.35) p.wave = R(1.4, 2.4); }
+      } else {
+        p.lookNow += ((Math.sin(t * 0.7 + p.ph) > 0.35 ? (Math.sin(t * 0.31 + p.ph) > 0 ? 1 : -1) : 0) - p.lookNow) * Math.min(1, dt * 3);
+        if (p.timer <= 0) { p.state = 'walk'; p.timer = R(5, 12); if (Math.random() < 0.3) p.h += Math.PI * R(0.6, 1.4); }
+      }
+      const walking = p.state === 'walk', s = walking ? Math.sin(p.cyc) : 0, c = p.cyc;
+      p.root.position.set(p.x, 0, p.z); p.root.rotation.y = p.h;
+      p.body.position.y = walking ? Math.abs(Math.cos(c)) * 0.04 : Math.sin(t * 1.4 + p.ph) * 0.008;
+      p.body.rotation.y = walking ? Math.sin(c) * 0.09 : 0;
+      p.body.rotation.x = walking ? 0.04 : 0;
+      p.legs[0].hp.rotation.x = s * 0.5;  p.legs[0].kn.rotation.x = walking ? Math.max(0, -Math.cos(c)) * 0.85 : 0.03;
+      p.legs[1].hp.rotation.x = -s * 0.5; p.legs[1].kn.rotation.x = walking ? Math.max(0, Math.cos(c)) * 0.85 : 0.03;
+      p.arms[0].sp.rotation.x = walking ? s * 0.45 : 0.05;  p.arms[0].el.rotation.x = walking ? -0.25 - Math.max(0, -s) * 0.3 : -0.1;
+      p.arms[1].sp.rotation.x = walking ? -s * 0.45 : 0.05; p.arms[1].el.rotation.x = walking ? -0.25 - Math.max(0, s) * 0.3 : -0.1;
+      p.arms[0].sp.rotation.z = 0.04; p.arms[1].sp.rotation.z = -0.04;
+      if (p.wave > 0) { p.arms[1].sp.rotation.x = -2.9; p.arms[1].sp.rotation.z = -0.25; p.arms[1].el.rotation.x = -0.35 + Math.sin(t * 3.2) * 0.5; }
+      p.head.rotation.y = p.lookNow * 0.75; p.head.rotation.x = Math.sin(t * 0.8 + p.ph) * 0.04;
+    });
+    camA += dt * 0.16;
+    const rad = 13 + Math.sin(t * 0.2) * 2.5;
+    camera.position.set(Math.sin(camA) * rad, 2.5 + Math.sin(t * 0.33) * 0.6, Math.cos(camA) * rad);
+    camera.lookAt(0, 1.2, 0);
+    renderer.render(scene, camera);
+    requestAnimationFrame(n => frame(n, tok));
+  }
+  return { run() { cur = {}; const tok = cur; last = performance.now(); requestAnimationFrame(n => frame(n, tok)); } };
+}
+
+function startLoadingScene2D() {
   const cv = document.getElementById('serverLoadingScene');
   if (!cv || _slScene) return;
   const ctx = cv.getContext('2d');
@@ -2180,6 +2321,7 @@ async function doLogin(name) {
   window.exXP = isFinite(d.playerXP) && d.playerXP > 0 ? d.playerXP : 0; // XP toward the next level (game-xp-levels.js)
   if (window.exupFix) exupFix(d.exUp);
   if (window.exbuildFix) exbuildFix(d.exBuild);
+  if (window.exxmasFix) exxmasFix(d.exXmas);
   // Defaults to 'normal' for every existing save that predates this feature (MOB_DIFFICULTY_MULT
   // has no entry for undefined, so mobDifficultyMult() would silently read as 1.0 anyway — this
   // just keeps the picker's own highlighted button honest on login too).
