@@ -1843,64 +1843,98 @@ function startLoadingScene() {
   const cv = document.getElementById('serverLoadingScene');
   if (!cv || _slScene) return;
   const ctx = cv.getContext('2d');
-  const SK = ['#f5c89a', '#c98e5a', '#8d5a3b', '#ffdcb5', '#e0ac69'];
-  const SH = ['#2196F3', '#e53935', '#43a047', '#fdd835', '#8e24aa', '#ff7043', '#00acc1', '#ffffff'];
-  const PA = ['#333333', '#1e3a8a', '#4e342e', '#263238', '#5d4037'];
-  const HR = ['#3a1f0a', '#000000', '#d4a017', '#8b4513', '#c0392b'];
-  const ACT = ['walk', 'walk', 'run', 'jump', 'wave', 'sword'];
+  const R = (a, b) => a + Math.random() * (b - a), P = a => a[Math.floor(Math.random() * a.length)];
+  const SK = ['#f5c89a', '#c98e5a', '#8d5a3b', '#ffdcb5', '#e0ac69', '#6b4226'];
+  const SH = ['#2196F3', '#e53935', '#43a047', '#fdd835', '#8e24aa', '#ff7043', '#00acc1', '#eeeeee', '#546e7a'];
+  const PA = ['#333333', '#1e3a8a', '#4e342e', '#263238', '#5d4037', '#37474f'];
+  const HR = ['#3a1f0a', '#111111', '#d4a017', '#8b4513', '#c0392b', '#777777'];
+  // Natural people: everyone walks at their own pace, sometimes stops to breathe, looks around,
+  // waves, or turns back. Legs bend at the knee, arms swing opposite to the legs, the body bobs.
+  const make = (x) => {
+    const tall = R(0.85, 1.12);
+    return { x: x, tall: tall, wide: R(0.9, 1.12), dir: Math.random() < 0.5 ? 1 : -1, ph: R(0, 6.28),
+      pace: R(0.75, 1.15), sk: P(SK), sh: P(SH), pa: P(PA), hr: P(HR), hairLong: Math.random() < 0.3,
+      lane: Math.random(), state: 'walk', timer: R(4, 12), cyc: R(0, 6.28), look: 0, wave: 0, sword: Math.random() < 0.15 };
+  };
   const people = [];
-  const make = (x) => ({ x: x, s: 0.7 + Math.random() * 0.7, dir: Math.random() < 0.5 ? 1 : -1, ph: Math.random() * 6.28,
-    sk: SK[Math.floor(Math.random() * SK.length)], sh: SH[Math.floor(Math.random() * SH.length)],
-    pa: PA[Math.floor(Math.random() * PA.length)], hr: HR[Math.floor(Math.random() * HR.length)],
-    act: ACT[Math.floor(Math.random() * ACT.length)], lane: Math.random() });
+  for (let i = 0; i < 8; i++) people.push(make(Math.random()));
   const stars = Array.from({ length: 70 }, () => [Math.random(), Math.random() * 0.6, Math.random() * 1.6 + 0.4]);
-  for (let i = 0; i < 9; i++) people.push(make(Math.random()));
+  const limb = (x, y, a1, a2, l1, l2, w, col, end) => {
+    // two-part limb (thigh+shin or upper arm+forearm)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a1); ctx.fillStyle = col; ctx.fillRect(-w / 2, 0, w, l1 + 1);
+    ctx.translate(0, l1); ctx.rotate(a2); ctx.fillRect(-w / 2, 0, w, l2); if (end) end(); ctx.restore();
+  };
   const drawPerson = (p, W, H, t) => {
-    const ground = H * (0.74 + p.lane * 0.16), sc = (H / 520) * p.s * (0.8 + p.lane * 0.5);
-    const slow = p.act === 'run' ? 1.6 : 1;                       // everyone moves in slow motion
-    const sw = Math.sin(t * 1.3 * slow + p.ph);                   // leg / arm swing
-    const jump = p.act === 'jump' ? Math.max(0, Math.sin(t * 0.9 + p.ph)) * 40 * sc : 0;
-    const x = p.x * W, y = ground - jump;
-    ctx.save(); ctx.translate(x, y); ctx.scale(p.dir * sc, sc);
-    // shadow
-    ctx.globalAlpha = 0.25; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(0, jump / sc, 20, 5, 0, 0, 6.28); ctx.fill(); ctx.globalAlpha = 1;
-    const leg = (a, col) => { ctx.save(); ctx.translate(0, -40); ctx.rotate(a); ctx.fillStyle = col; ctx.fillRect(-5, 0, 10, 38); ctx.fillStyle = '#4e3b2a'; ctx.fillRect(-6, 34, 13, 6); ctx.restore(); };
-    leg(-sw * 0.5, p.pa); leg(sw * 0.5, p.pa);
-    ctx.fillStyle = p.sh; ctx.fillRect(-12, -82, 24, 44);           // body
-    const arm = (a, front) => { ctx.save(); ctx.translate(0, -78); ctx.rotate(a); ctx.fillStyle = p.sh; ctx.fillRect(-4, 0, 8, 18); ctx.fillStyle = p.sk; ctx.fillRect(-4, 18, 8, 14);
-      if (front && p.act === 'sword') { ctx.fillStyle = '#7a5230'; ctx.fillRect(-2, 28, 4, 8); ctx.fillStyle = '#cfd8dc'; ctx.fillRect(-2, 36, 4, 30); }
-      ctx.restore(); };
-    let aBack = sw * 0.6, aFront = -sw * 0.6;
-    if (p.act === 'wave') aFront = -2.6 + Math.sin(t * 2 + p.ph) * 0.35;
-    if (p.act === 'sword') aFront = -1.2 + Math.sin(t * 1.1 + p.ph) * 1.1;
-    arm(aBack, false);
-    ctx.fillStyle = p.sk; ctx.fillRect(-11, -106, 22, 22);           // head
-    ctx.fillStyle = p.hr; ctx.fillRect(-12, -110, 24, 8); ctx.fillRect(-12, -110, 6, 16);
-    ctx.fillStyle = '#111'; ctx.fillRect(4, -98, 3, 3);                // eye
-    arm(aFront, true);
+    const ground = H * (0.75 + p.lane * 0.15), sc = (H / 620) * (0.75 + p.lane * 0.45);
+    const walking = p.state === 'walk', c = p.cyc;
+    const sw = walking ? Math.sin(c) : 0;
+    const bob = walking ? Math.abs(Math.cos(c)) * 2.2 : Math.sin(t * 1.4 + p.ph) * 0.6; // step bob or breathing
+    ctx.save(); ctx.translate(p.x * W, ground); ctx.scale(p.dir * sc * p.wide, sc * p.tall);
+    ctx.globalAlpha = 0.22; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(0, 0, 18, 4, 0, 0, 6.28); ctx.fill(); ctx.globalAlpha = 1;
+    const hipY = -38 - bob;
+    const shoe = () => { ctx.fillStyle = '#3b2c20'; ctx.fillRect(-5, 17, 13, 5); };
+    // legs: the back leg first, darker
+    const legA = (s) => s * 0.45, kneeA = (s, ph) => walking ? Math.max(0, -Math.sin(c + ph)) * 0.7 : 0.03;
+    limb(0, hipY, legA(-sw), kneeA(-sw, Math.PI), 19, 19, 9, shade(p.pa, -18), shoe);
+    // back arm
+    const armA = s => walking ? s * 0.42 : 0.08, elb = walking ? -0.25 : -0.12;
+    const bodyTop = hipY - 40, lean = walking ? 0.04 : 0;
+    ctx.save(); ctx.rotate(lean);
+    limb(0, bodyTop + 4, armA(sw), elb, 16, 15, 7, shade(p.sh, -18), () => { ctx.fillStyle = shade(p.sk, -15); ctx.fillRect(-3.5, 13, 7, 6); });
+    ctx.fillStyle = p.sh; ctx.fillRect(-11, bodyTop, 22, 42);           // body
+    ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(-11, bodyTop + 36, 22, 6);
+    // head: turns to look around when stopped
+    const look = p.look, hx = 0, hy = bodyTop - 20 + Math.sin(t * 1.4 + p.ph) * 0.4;
+    ctx.fillStyle = p.sk; ctx.fillRect(hx - 10, hy, 20, 20);
+    ctx.fillStyle = p.hr; ctx.fillRect(hx - 11, hy - 4, 22, 7);
+    if (p.hairLong) ctx.fillRect(hx - 11, hy - 4, 6, 22); else ctx.fillRect(hx - 11, hy - 4, 5, 12);
+    const blink = (Math.sin(t * 0.9 + p.ph * 3) > 0.985);
+    ctx.fillStyle = '#111'; if (!blink) ctx.fillRect(hx + 3 + look * 3, hy + 7, 3, 3);
+    ctx.fillStyle = shade(p.sk, -30); ctx.fillRect(hx + 4 + look * 3, hy + 14, 4, 1.5);
+    ctx.restore();
+    // front leg and arm
+    limb(0, hipY, legA(sw), kneeA(sw, 0), 19, 19, 9, p.pa, shoe);
+    ctx.save(); ctx.rotate(lean);
+    let fa = armA(-sw), fe = elb;
+    if (p.wave > 0) { fa = -2.7; fe = -0.4 + Math.sin(t * 3) * 0.45; }
+    limb(0, bodyTop + 4, fa, fe, 16, 15, 7, p.sh, () => { ctx.fillStyle = p.sk; ctx.fillRect(-3.5, 13, 7, 6);
+      if (p.sword && p.wave <= 0) { ctx.fillStyle = '#7a5230'; ctx.fillRect(-1.5, 17, 3, 6); ctx.fillStyle = '#cfd8dc'; ctx.fillRect(-1.5, 23, 3, 26); } });
+    ctx.restore();
     ctx.restore();
   };
+  function shade(hex, amt) {
+    const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, v + amt));
+    return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')';
+  }
+  const SLOW = 0.45; // slow motion: everything runs at under half speed
   let last = performance.now(), t = 0;
   const frame = (now) => {
     if (!_slScene) return;
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+    const dt = Math.min(0.05, (now - last) / 1000) * SLOW; last = now; t += dt;
     const W = cv.clientWidth || innerWidth, H = cv.clientHeight || innerHeight;
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b1026'); g.addColorStop(0.6, '#1c2a5a'); g.addColorStop(1, '#2d5a3a');
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    stars.forEach(s => { ctx.globalAlpha = 0.4 + 0.4 * Math.sin(t * 0.8 + s[0] * 20); ctx.fillStyle = '#fff'; ctx.fillRect(s[0] * W, s[1] * H, s[2], s[2]); });
+    stars.forEach(s => { ctx.globalAlpha = 0.4 + 0.4 * Math.sin(t * 2 + s[0] * 20); ctx.fillStyle = '#fff'; ctx.fillRect(s[0] * W, s[1] * H, s[2], s[2]); });
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#2f6b3c'; ctx.fillRect(0, H * 0.72, W, H * 0.28);
-    ctx.fillStyle = '#285c33'; for (let i = 0; i < 12; i++) ctx.fillRect(((i * 137 + t * 6) % (W + 80)) - 40, H * 0.72, 40, 4);
+    ctx.fillStyle = '#285c33'; for (let i = 0; i < 14; i++) ctx.fillRect((i * 137) % W, H * 0.72 + (i * 53) % (H * 0.26), 30, 3);
     people.sort((a, b) => a.lane - b.lane);
     people.forEach(p => {
-      const sp = (p.act === 'run' ? 0.022 : p.act === 'wave' || p.act === 'sword' ? 0.006 : 0.012) * p.s; // slow motion speeds
-      p.x += p.dir * sp * dt;
-      if (p.x > 1.08) p.x = -0.08; if (p.x < -0.08) p.x = 1.08;
+      p.timer -= dt; p.wave = Math.max(0, p.wave - dt);
+      if (p.state === 'walk') {
+        const step = 0.022 * p.pace;                 // screen widths per second, before slow motion
+        p.x += p.dir * step * dt; p.cyc += dt * 5.2 * p.pace;
+        if (p.timer <= 0) { p.state = 'stop'; p.timer = R(2, 5); if (Math.random() < 0.35) p.wave = R(1.2, 2.2); }
+      } else {
+        p.look = Math.sin(t * 0.7 + p.ph) > 0.4 ? -1 : 0;   // looks around now and then
+        if (p.timer <= 0) { p.state = 'walk'; p.timer = R(5, 12); p.look = 0; if (Math.random() < 0.3) p.dir *= -1; }
+      }
+      if (p.x > 1.08) { Object.assign(p, make(-0.06)); p.dir = 1; }
+      if (p.x < -0.08) { Object.assign(p, make(1.06)); p.dir = -1; }
       drawPerson(p, W, H, t);
     });
-    // soft slow-mo vignette
-    ctx.fillStyle = 'rgba(11,16,38,0.18)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(11,16,38,0.15)'; ctx.fillRect(0, 0, W, H);
     requestAnimationFrame(frame);
   };
   _slScene = true; requestAnimationFrame(frame);
