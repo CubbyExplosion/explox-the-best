@@ -1,7 +1,7 @@
 // Christmas update (December 1 to January 6): a giant lit Christmas tree and Santa next to the
 // Safe Zone, 25 presents hidden around the city, and prizes for the ones you find.
 //  - Each present gives a few S.I.P. Walk close to pick it up. They are small and HARD to find:
-//    no beams of light, just a "cold / cool / warm / HOT" meter. Santa sells a hint for 500 S.I.P.
+//    no beams of light, just a "cold / cool / warm / HOT" meter. Santa sells a hint for 2,000 S.I.P.
 //  - Milestone prizes at 5, 10, 15, 20 presents. Santa gives them out.
 //  - Find all 25 for the grand prize: 25,000 S.I.P., 150 Elite Coins, a free Santa Hat and the
 //    Candy Cane Blaster (a gun, no level needed).
@@ -10,7 +10,7 @@
 // outside the dates.
 (function () {
   "use strict";
-  const TOTAL = 25, PER_PRESENT = 100, HINT_COST = 500, HINT_MS = 45000, GUN = "gun_candycane";
+  const TOTAL = 25, PER_PRESENT = 100, HINT_COST = 2000, HINT_MS = 30000, GUN = "gun_candycane";
   const PRIZES = [
     { n: 5, sip: 1000, elite: 0, label: "5 presents: 1,000 S.I.P." },
     { n: 10, sip: 3000, elite: 0, label: "10 presents: 3,000 S.I.P." },
@@ -21,7 +21,7 @@
   const DAILY_SIP = 500;
   const SANTA = { x: 15, z: 33 }, TREE = { x: 6, z: 33 };   // open ground inside the Safe Zone (checked against the city)
   const MINI_TREES = [[28, 15], [27, 22.2], [24.2, 29], [19.8, 34.8], [14, 39.2], [-14, 39.2], [-24.2, 29], [-28, 15], [-27, 7.8], [19.8, -4.8], [24.2, 1], [27, 7.8]];
-  const PICK_R = 2.0, SANTA_R = 6;
+  const PICK_R = 1.4, SANTA_R = 6;
 
   // The Candy Cane Blaster: a gun prize. It is added after the weapon levels were worked out, so
   // it has no Robot Level requirement. Hidden from the shops (craftOnly with no recipe).
@@ -157,7 +157,7 @@
   function pickSpots() {
     const pts = [];
     (typeof npcs !== "undefined" ? npcs : []).forEach(n => (n.patrol || []).forEach(p => {
-      if (Math.abs(p[0]) < 150 && Math.abs(p[1]) < 150) pts.push([Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]);
+      if (Math.abs(p[0]) < 260 && Math.abs(p[1]) < 260) pts.push([Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]);
     }));
     pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);       // same order every time
     const rnd = seeded(2612), order = pts.slice();
@@ -166,7 +166,7 @@
     for (const p of order) {
       if (out.length >= TOTAL) break;
       if (Math.hypot(p[0] - SANTA.x, p[1] - SANTA.z) < 30 || Math.hypot(p[0], p[1] - 15) < 25) continue;   // not right next to Santa or the spawn
-      if (out.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > 32)) out.push(p);
+      if (out.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > 55)) out.push(p);
     }
     for (const gap of [22, 14, 8]) {                      // not enough room: relax the spacing step by step
       for (const p of order) { if (out.length >= TOTAL) break; if (!out.includes(p) && Math.hypot(p[0] - SANTA.x, p[1] - SANTA.z) > 20 && out.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > gap)) out.push(p); }
@@ -265,7 +265,7 @@
       const p = P(), dx = near.m.x - p.x, dz = near.m.z - p.z, fw = (dx * fx + dz * fz) / fl, rt = (dx * -fz + dz * fx) / fl;
       const a = Math.atan2(rt, fw) * 180 / Math.PI;            // 0 = straight ahead, + = to the right
       const dir = Math.abs(a) < 25 ? "ahead" : Math.abs(a) > 155 ? "behind you" : a > 0 ? (a < 65 ? "ahead right" : a < 115 ? "right" : "behind right") : (a > -65 ? "ahead left" : a > -115 ? "left" : "behind left");
-      return dir + ", about " + Math.round(near.d / 5) * 5 + " m";
+      return dir;
     } catch (e) { return "somewhere close"; }
   }
   const css = document.createElement("style");
@@ -294,7 +294,7 @@
     let extra = "  |  all found!";
     if (near) {
       const d = near.d;
-      extra = "  |  " + (d < 12 ? "HOT!" : d < 30 ? "warm" : d < 60 ? "cool" : "cold");
+      extra = "  |  " + (d < 6 ? "HOT!" : d < 15 ? "warm" : d < 35 ? "cool" : "cold");
       if (Date.now() < hintUntil) extra += "  |  hint: " + hintText(near);
     }
     hudEl.textContent = "Presents " + n + " / " + TOTAL + extra;
@@ -324,7 +324,7 @@
     panel.innerHTML = '<h3>Santa says: Ho ho ho!</h3><p>You found <b>' + n + ' / ' + TOTAL + '</b> presents. They are small and well hidden! Watch the cold / warm / HOT meter.</p><div class="bar"><i style="width:' + (n / TOTAL * 100) + '%"></i></div>' +
       PRIZES.map(z => '<div class="pz">' + (cl[z.n] ? "&#10004; " : n >= z.n ? "&#127873; " : "") + z.label + '</div>').join("") +
       '<div>' + PRIZES.map(z => '<button data-p="' + z.n + '" ' + (n >= z.n && !cl[z.n] ? "" : "disabled") + '>' + (cl[z.n] ? "Claimed" : "Claim " + z.n) + '</button>').join("") + '</div>' +
-      '<div><button data-h="1">Buy a hint (' + HINT_COST + ' S.I.P.): shows which way the nearest present is for 45 s</button></div>' +
+      '<div><button data-h="1">Buy a hint (' + HINT_COST + ' S.I.P.): shows which way the nearest present is for 30 s</button></div>' +
       '<h3 style="margin-top:10px">Santa\'s LIMITED shop (only until Jan 6)</h3>' + shopHtml() +
       '<div><button data-d="1" ' + (dailyOk ? "" : "disabled") + '>' + (dailyOk ? "Open today's gift (" + DAILY_SIP + " S.I.P.)" : "Come back tomorrow for a new gift") + '</button></div>';
     panel.querySelectorAll("[data-p]").forEach(b => b.onclick = () => claim(+b.dataset.p));
