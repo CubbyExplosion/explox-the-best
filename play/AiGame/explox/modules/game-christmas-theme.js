@@ -231,7 +231,7 @@
   function playSong(i) {
     stopAll(); cur = i;
     try {
-      const a = new Audio("AiGame/explox/music/christmas/" + FILES[i] + ".mp3?v=1");
+      const a = new Audio("AiGame/explox/music/christmas/" + FILES[i] + ".mp3?v=2");
       a.volume = 0.85; a.muted = muted; el = a;
       a.onended = () => { if (el === a) playSong(next(i)); };
       a.onerror = () => { if (el === a) { el = null; playSynth(i); } };
