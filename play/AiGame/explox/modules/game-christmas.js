@@ -33,6 +33,42 @@
     }
   } catch (e) { console.error("candy cane blaster", e); }
 
+
+  // ---- LIMITED EDITION Christmas weapons and armor: sold only while the event is on ----
+  // They are real WEAPONS/ARMOR entries, so every shop shows them (the shops hide anything marked craftOnly,
+  // so when the event is over we mark them craftOnly again: still owned if you bought them, but no longer for sale).
+  const XW = [
+    { id: "xmas_gingerclub", name: "🍪 LIMITED Gingerbread Club", cost: 3000, dmg: 120, arch: "club", color: 0xb5651d, accent: 0xffffff },
+    { id: "xmas_candysword", name: "🍬 LIMITED Candy Cane Sword", cost: 7000, dmg: 250, arch: "longsword", color: 0xe53935, accent: 0xffffff },
+    { id: "xmas_snowdagger", name: "❄️ LIMITED Snowflake Dagger", cost: 11000, dmg: 400, arch: "dagger", color: 0xbfefff, accent: 0xffffff },
+    { id: "xmas_iciclespear", name: "🧊 LIMITED Icicle Spear", cost: 17000, dmg: 600, arch: "spear", color: 0x8fdcff, accent: 0xffffff },
+    { id: "xmas_nuthammer", name: "🔨 LIMITED Nutcracker Hammer", cost: 25000, dmg: 850, arch: "hammer", color: 0xc62828, accent: 0xffd54f },
+    { id: "xmas_reindeeraxe", name: "🦌 LIMITED Reindeer Axe", cost: 35000, dmg: 1100, arch: "axe", color: 0x8d5a2b, accent: 0xff2020 },
+    { id: "xmas_sackmace", name: "🎅 LIMITED Santa's Sack Mace", cost: 48000, dmg: 1400, arch: "mace", color: 0xd32f2f, accent: 0xffffff },
+    { id: "xmas_frostblaster", name: "🔫 LIMITED Frostbite Blaster", cost: 65000, dmg: 1800, arch: "gun", color: 0x7fd8ff, accent: 0xffffff }
+  ];
+  const XA = [
+    { id: "xmas_elfarmor", name: "🧝 LIMITED Elf Armor", cost: 1500, reduction: 0.40, color: 0x2e9b4a },
+    { id: "xmas_snowmanarmor", name: "⛄ LIMITED Snowman Armor", cost: 6000, reduction: 0.52, color: 0xf4f8ff },
+    { id: "xmas_reindeerarmor", name: "🦌 LIMITED Reindeer Armor", cost: 18000, reduction: 0.62, color: 0x8d5a2b },
+    { id: "xmas_santaarmor", name: "🎅 LIMITED Santa Armor", cost: 45000, reduction: 0.72, color: 0xd32f2f },
+    { id: "xmas_frozenarmor", name: "🧊 LIMITED Frozen Armor", cost: 90000, reduction: 0.82, color: 0x8fdcff }
+  ];
+  function xmasOn() { try { if (localStorage.getItem("exmas_force") === "1") return true; } catch (e) { } const d = new Date(); return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6); }
+  try {
+    XW.forEach(g => {
+      if (!WEAPONS.some(w => w.id === g.id)) {
+        WEAPONS.push({ id: g.id, name: g.name, cost: g.cost, color: g.color, xmasLimited: true });
+        WEAPON_DAMAGE[g.id] = g.dmg;
+        WEAPON_VISUALS[g.id] = { archetype: g.arch, color: g.color, accent: g.accent, glow: g.arch === "gun" ? null : g.accent, scale: g.arch === "gun" ? 1.1 : 1.0 };
+      }
+    });
+    XA.forEach(g => { if (!ARMOR.some(a => a.id === g.id)) ARMOR.push({ id: g.id, name: g.name, cost: g.cost, reduction: g.reduction, color: g.color, xmasLimited: true }); });
+    const on = xmasOn();
+    WEAPONS.forEach(w => { if (w.xmasLimited) w.craftOnly = !on; });
+    ARMOR.forEach(a => { if (a.xmasLimited) a.craftOnly = !on; });
+  } catch (e) { console.error("christmas gear", e); }
+
   window.EXXMAS = window.EXXMAS || { found: [], claimed: {}, daily: "" };
   window.exxmasFix = function (d) {
     const o = d && typeof d === "object" ? d : {};
@@ -175,7 +211,7 @@
   }
   const css = document.createElement("style");
   css.textContent = "#exmasHud{position:fixed;left:50%;transform:translateX(-50%);top:46px;z-index:9998;background:rgba(120,10,20,.88);color:#fff;border:2px solid #ffd54f;border-radius:14px;padding:6px 12px;font:700 13px system-ui,sans-serif;pointer-events:none;display:none}" +
-    "#exmasPanel{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:9998;width:min(430px,92vw);background:linear-gradient(160deg,#7a0f1c,#2c0a10);color:#fff;border:3px solid #ffd54f;border-radius:16px;padding:14px 16px;font-family:system-ui,sans-serif;display:none;text-align:center}" +
+    "#exmasPanel{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:9998;width:min(470px,92vw);max-height:70vh;overflow-y:auto;background:linear-gradient(160deg,#7a0f1c,#2c0a10);color:#fff;border:3px solid #ffd54f;border-radius:16px;padding:14px 16px;font-family:system-ui,sans-serif;display:none;text-align:center}" +
     "#exmasPanel h3{margin:0 0 6px;color:#ffe08a}#exmasPanel p{margin:4px 0;font-size:14px}#exmasPanel .bar{height:12px;background:rgba(255,255,255,.18);border-radius:8px;overflow:hidden;margin:8px 0}#exmasPanel .bar i{display:block;height:100%;background:linear-gradient(90deg,#66ff8a,#ffe066)}" +
     "#exmasPanel button{margin:3px;padding:8px 12px;border-radius:10px;border:2px solid #ffd54f;background:#2d7a3c;color:#fff;font-weight:800;cursor:pointer}#exmasPanel button:disabled{opacity:.45;cursor:default;background:#444}" +
     "#exmasPanel .pz{font-size:13px;margin:3px 0;opacity:.95}";
@@ -205,14 +241,36 @@
     hudEl.textContent = "Presents " + n + " / " + TOTAL + extra;
   }
   function claimable() { const f = window.EXXMAS.found.length; return PRIZES.filter(z => f >= z.n && !window.EXXMAS.claimed[z.n]); }
+  function shopHtml() {
+    const row = (kind, o, extra, owned, eq) => '<div class="pz" style="display:flex;justify-content:space-between;gap:6px;align-items:center"><span>' + o.name + ' <small>(' + extra + ')</small></span><button data-x' + kind + '="' + o.id + '" ' + (eq ? "disabled" : "") + '>' + (eq ? "Equipped" : owned ? "Equip" : o.cost.toLocaleString() + " S.I.P.") + '</button></div>';
+    let h = "";
+    XW.forEach(g => { const owned = ownedWeapons.includes(g.id); h += row("w", g, "damage " + g.dmg, owned, typeof playerWeapon !== "undefined" && playerWeapon === g.id); });
+    XA.forEach(g => { const owned = ownedArmor.includes(g.id); h += row("a", g, "blocks " + Math.round(g.reduction * 100) + "%", owned, typeof playerArmor !== "undefined" && playerArmor === g.id); });
+    return h;
+  }
+  function buyGear(kind, id) {
+    const g = (kind === "w" ? XW : XA).find(q => q.id === id); if (!g) return;
+    const owned = kind === "w" ? ownedWeapons.includes(id) : ownedArmor.includes(id);
+    if (!owned) {
+      if (sipDollars < g.cost) { notify("You need " + g.cost.toLocaleString() + " S.I.P. for the " + g.name); return; }
+      try { spendSip(g.cost); updateSIP(); } catch (e) { sipDollars -= g.cost; }
+      (kind === "w" ? ownedWeapons : ownedArmor).push(id);
+      notify("You bought the " + g.name + "! It is only sold until Jan 6.");
+    }
+    try { kind === "w" ? equipWeapon(id) : equipArmor(id); } catch (e) { }
+    save(); renderPanel();
+  }
   function renderPanel() {
     const n = window.EXXMAS.found.length, cl = window.EXXMAS.claimed, dailyOk = window.EXXMAS.daily !== today();
     panel.innerHTML = '<h3>Santa says: Ho ho ho!</h3><p>You found <b>' + n + ' / ' + TOTAL + '</b> presents. They are small and well hidden! Watch the cold / warm / HOT meter.</p><div class="bar"><i style="width:' + (n / TOTAL * 100) + '%"></i></div>' +
       PRIZES.map(z => '<div class="pz">' + (cl[z.n] ? "&#10004; " : n >= z.n ? "&#127873; " : "") + z.label + '</div>').join("") +
       '<div>' + PRIZES.map(z => '<button data-p="' + z.n + '" ' + (n >= z.n && !cl[z.n] ? "" : "disabled") + '>' + (cl[z.n] ? "Claimed" : "Claim " + z.n) + '</button>').join("") + '</div>' +
       '<div><button data-h="1">Buy a hint (' + HINT_COST + ' S.I.P.): shows which way the nearest present is for 45 s</button></div>' +
+      '<h3 style="margin-top:10px">Santa\'s LIMITED shop (only until Jan 6)</h3>' + shopHtml() +
       '<div><button data-d="1" ' + (dailyOk ? "" : "disabled") + '>' + (dailyOk ? "Open today's gift (" + DAILY_SIP + " S.I.P.)" : "Come back tomorrow for a new gift") + '</button></div>';
     panel.querySelectorAll("[data-p]").forEach(b => b.onclick = () => claim(+b.dataset.p));
+    panel.querySelectorAll("[data-xw]").forEach(b => b.onclick = () => buyGear("w", b.dataset.xw));
+    panel.querySelectorAll("[data-xa]").forEach(b => b.onclick = () => buyGear("a", b.dataset.xa));
     const d = panel.querySelector("[data-d]"); if (d) d.onclick = daily;
     const hb = panel.querySelector("[data-h]"); if (hb) hb.onclick = buyHint;
   }

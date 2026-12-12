@@ -174,32 +174,86 @@
     scene.add(g);
   }
 
-  // ---- Christmas music (jingle bells, soft). Starts on your first click or key, mute button bottom-left ----
-  const NOTES = { E: 659.25, G: 783.99, C: 523.25, D: 587.33, F: 698.46, A: 880, B: 987.77 };
-  const TUNE = "E E E2 E E E2 E G C D E2 F F F F F E E E E D D E D G2 E E E2 E E E2 E G C D E2 F F F F F E E E G G F D C2".split(" ");
-  let actx = null, music = null, muted = false, started = false;
-  function playTune() {
-    if (muted || !actx) { music = setTimeout(playTune, 1500); return; }
-    let t = actx.currentTime + 0.1;
-    TUNE.forEach(n => {
-      const long = n.length > 1, f = NOTES[n[0]], d = long ? 0.62 : 0.31;
-      [f, f * 2].forEach((fr, k) => {
-        const o = actx.createOscillator(), gn = actx.createGain(); o.type = k ? "sine" : "triangle"; o.frequency.value = fr;
-        gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(k ? 0.012 : 0.04, t + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, t + d * 0.95);
-        o.connect(gn); gn.connect(actx.destination); o.start(t); o.stop(t + d);
-      });
-      t += d;
-    });
-    music = setTimeout(playTune, (t - actx.currentTime + 6) * 1000);
+  // ---- Christmas jukebox: ONLY Christmas songs play while the event is on ----
+  // Songs are written as "note:beats" (c4 = middle C, # = sharp, r = rest). Played with a soft music-box bell sound,
+  // a gentle bass note on every bar and sleigh bells on the lively songs.
+  const SEMI = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+  const hz = (n) => { const m = /^([a-g])(#?)(\d)$/.exec(n); if (!m) return 0; return 440 * Math.pow(2, (SEMI[m[1]] + (m[2] ? 1 : 0) + (+m[3] + 1) * 12 - 69) / 12); };
+  const SONGS = [
+    { name: "Jingle Bells", bpm: 150, bells: true, tune: "e4:1 e4:1 e4:2 e4:1 e4:1 e4:2 e4:1 g4:1 c4:1.5 d4:.5 e4:4 f4:1 f4:1 f4:1.5 f4:.5 f4:1 e4:1 e4:1 e4:.5 e4:.5 e4:1 d4:1 d4:1 e4:1 d4:2 g4:2 e4:1 e4:1 e4:2 e4:1 e4:1 e4:2 e4:1 g4:1 c4:1.5 d4:.5 e4:4 f4:1 f4:1 f4:1.5 f4:.5 f4:1 e4:1 e4:1 e4:.5 e4:.5 g4:1 g4:1 f4:1 d4:1 c4:4" },
+    { name: "We Wish You a Merry Christmas", bpm: 140, bells: true, tune: "g4:1 c5:1 c5:.5 d5:.5 c5:.5 b4:.5 a4:1 a4:1 a4:1 d5:1 d5:.5 e5:.5 d5:.5 c5:.5 b4:1 g4:1 g4:1 e5:1 e5:.5 f5:.5 e5:.5 d5:.5 c5:1 a4:1 g4:.5 g4:.5 a4:1 d5:1 b4:1 c5:3 r:1 g4:1 c5:1 c5:.5 d5:.5 c5:.5 b4:.5 a4:1 a4:1 a4:1 d5:1 d5:.5 e5:.5 d5:.5 c5:.5 b4:1 g4:1 g4:1 e5:1 e5:.5 f5:.5 e5:.5 d5:.5 c5:1 a4:1 g4:.5 g4:.5 a4:1 d5:1 b4:1 c5:3" },
+    { name: "Silent Night", bpm: 84, bells: false, tune: "g4:1.5 a4:.5 g4:1 e4:3 g4:1.5 a4:.5 g4:1 e4:3 d5:2 d5:1 b4:3 c5:2 c5:1 g4:3 a4:2 a4:1 c5:1.5 b4:.5 a4:1 g4:1.5 a4:.5 g4:1 e4:3 a4:2 a4:1 c5:1.5 b4:.5 a4:1 g4:1.5 a4:.5 g4:1 e4:3 d5:2 d5:1 f5:1.5 d5:.5 b4:1 c5:3 e5:3 c5:1 g4:1 e4:1 g4:1.5 f4:.5 d4:1 c4:3" },
+    { name: "Deck the Halls", bpm: 132, bells: true, tune: "g4:1.5 f4:.5 e4:1 c4:1 d4:1 e4:1 f4:1 d4:1 e4:.5 f4:.5 g4:1 a4:1 b4:1 c5:1 c5:1 b4:1 a4:1 g4:1.5 f4:.5 e4:1 c4:1 d4:1 e4:1 f4:1 d4:1 e4:.5 f4:.5 g4:1 a4:1 b4:1 c5:1 c5:1 b4:1 a4:1 g4:3 r:1" },
+    { name: "Joy to the World", bpm: 112, bells: false, tune: "c5:1.5 b4:.5 a4:1.5 g4:.5 f4:1 e4:1 d4:1 c4:2 g4:1 a4:1 a4:1.5 b4:.5 b4:1 c5:1 c5:2 c5:1 c5:1 b4:1 a4:1 g4:1.5 g4:.5 f4:1 e4:1 c5:1 c5:1 b4:1 a4:1 g4:1.5 g4:.5 f4:1 e4:1 e4:1 e4:1 e4:1 e4:1 e4:.5 f4:.5 g4:2 f4:.5 e4:.5 d4:1 d4:1 d4:1 d4:.5 e4:.5 f4:2 e4:.5 d4:.5 c4:1 c5:2 a4:1 g4:1.5 f4:.5 e4:1 f4:1 e4:1 d4:1 c4:3" },
+    { name: "Jolly Old Saint Nicholas", bpm: 120, bells: true, tune: "e4:1 e4:1 e4:1 e4:1 g4:1 g4:1 g4:2 a4:1 a4:1 g4:1 e4:1 d4:2 c4:2 e4:1 e4:1 e4:1 e4:1 g4:1 g4:1 g4:2 a4:1 a4:1 g4:1 f4:1 e4:2 d4:2 d4:1 d4:1 d4:1 d4:1 f4:1 f4:1 f4:2 g4:1 a4:1 g4:1 f4:1 e4:2 c4:2 e4:1 e4:1 g4:1 g4:1 a4:1 f4:1 d4:1 g4:1 c4:4" }
+  ];
+  let actx = null, master = null, echo = null, muted = false, started = false, cur = -1, runId = 0, order = [], stopT = 0;
+  function ctx() {
+    if (actx) return actx;
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    master = actx.createGain(); master.gain.value = 0.55;
+    const dl = actx.createDelay(1); dl.delayTime.value = 0.26; const fb = actx.createGain(); fb.gain.value = 0.28; const wet = actx.createGain(); wet.gain.value = 0.35;
+    master.connect(actx.destination); master.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(actx.destination);
+    return actx;
   }
-  function startMusic() {
-    if (started) return; started = true;
-    try { actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); playTune(); } catch (e) {}
+  function bell(f, t, d, vol) {
+    [[1, 1, d], [2, 0.32, d * 0.55], [3.01, 0.12, d * 0.35], [4.2, 0.07, d * 0.25]].forEach(q => {
+      const o = actx.createOscillator(), g = actx.createGain(); o.type = "sine"; o.frequency.value = f * q[0];
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * q[1], t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.25, q[2] * 1.5) );
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + Math.max(0.3, q[2] * 1.5) + 0.05);
+    });
+  }
+  function jingle(t) {
+    const len = 0.05, buf = actx.createBuffer(1, Math.floor(actx.sampleRate * len), actx.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length);
+    const s = actx.createBufferSource(); s.buffer = buf; const hp = actx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 6500; const g = actx.createGain(); g.gain.value = 0.05;
+    s.connect(hp); hp.connect(g); g.connect(master); s.start(t);
+  }
+  function playSong(i) {
+    const my = ++runId; cur = i; clearTimeout(stopT);
+    try { ctx(); if (actx.state === "suspended") actx.resume(); } catch (e) { return; }
+    const S = SONGS[i], beat = 60 / S.bpm; let t = actx.currentTime + 0.25, beats = 0;
+    S.tune.split(" ").forEach(tok => {
+      const [n, b] = tok.split(":"), len = parseFloat(b) * beat;
+      if (n !== "r") { bell(hz(n), t, len, 0.16); if (Math.floor(beats) % 4 === 0 && beats % 1 === 0) bell(hz(n) / 2, t, len * 1.4, 0.07); }
+      if (S.bells) for (let k = 0; k < parseFloat(b); k += 0.5) jingle(t + k * beat);
+      t += len; beats += parseFloat(b);
+    });
+    refreshPanel();
+    stopT = setTimeout(() => { if (my === runId) playSong(next(i)); }, (t - actx.currentTime + 2.5) * 1000);
+    if (muted) master.gain.value = 0;
+  }
+  function next(i) { if (!order.length) order = SONGS.map((_, k) => k).sort(() => Math.random() - 0.5); const k = order.indexOf(i); return order[(k + 1) % order.length]; }
+  function startMusic() { if (started) return; started = true; playSong(Math.floor(Math.random() * SONGS.length)); makeBtn(); }
+  function setMuted(m) { muted = m; if (master) master.gain.value = muted ? 0 : 0.55; const b = document.getElementById("exmasMusic"); if (b) b.textContent = muted ? "Music: off" : "Music: on"; const mb = document.getElementById("musicBtn"); if (mb) mb.textContent = muted ? "🔇" : "🎵"; }
+  function makeBtn() {
+    if (document.getElementById("exmasMusic")) return;
     const b = document.createElement("button"); b.id = "exmasMusic"; b.textContent = "Music: on";
     b.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:9999;background:#c62828;color:#fff;border:2px solid #fff;border-radius:8px;padding:5px 10px;font:bold 12px sans-serif;cursor:pointer;opacity:.85";
-    b.onclick = (e) => { e.stopPropagation(); muted = !muted; b.textContent = muted ? "Music: off" : "Music: on"; };
+    b.onclick = (e) => { e.stopPropagation(); setMuted(!muted); };
     document.body.appendChild(b);
   }
+  function refreshPanel() {
+    const el = document.getElementById("musicList"); if (!el) return;
+    el.innerHTML = '<div style="color:#ff8a80;font-size:11px;font-weight:bold;letter-spacing:2px;margin-bottom:8px;">CHRISTMAS SONGS (only Christmas music plays right now)</div>' +
+      SONGS.map((s, i) => '<div onclick="selectMusicTrack(' + i + ')" style="padding:8px 10px;border-radius:8px;margin-bottom:5px;cursor:pointer;background:' + (i === cur ? "rgba(200,30,40,0.35)" : "rgba(255,255,255,0.05)") + ';border:1px solid ' + (i === cur ? "#ff5252" : "#444") + ';color:' + (i === cur ? "#fff" : "#ddd") + ';font-size:12px;font-weight:bold;">' + (i === cur ? "&#9654; " : "") + s.name + '<span style="float:right;color:#aaa;font-weight:normal">' + s.bpm + ' BPM</span></div>').join("");
+  }
+  // take over the game's music: its own songs, movie music and karaoke tracks are all switched off
+  try {
+    if (typeof bgMusic !== "undefined") {
+      bgMusic.start = function () { startMusic(); };
+      bgMusic.switchTrack = function (i) { if (i >= 0 && i < SONGS.length) playSong(i); };
+      bgMusic.toggleMute = function () { setMuted(!muted); return muted; };
+      bgMusic.isMuted = function () { return muted; };
+    }
+    window.renderMusicList = refreshPanel;
+    window.selectMusicTrack = function (i) { startMusic(); playSong(i); try { showNotif("Now playing: " + SONGS[i].name); } catch (e) { } };
+    const op = HTMLAudioElement.prototype.play;
+    HTMLAudioElement.prototype.play = function () {
+      try { if (/\/music\//.test(this.currentSrc || this.src || "")) { this.pause(); return Promise.resolve(); } } catch (e) { }
+      return op.apply(this, arguments);
+    };
+  } catch (e) { console.error("christmas music", e); }
   ["click", "keydown", "touchstart"].forEach(ev => addEventListener(ev, startMusic, { once: true, passive: true }));
 
   setInterval(() => { playerHat(); snowRoofs(); decorate(); lights(); banner(); if (!raf) raf = requestAnimationFrame(snowLoop); hats(); outfits(); chatter(); welcome(); }, 1000);
