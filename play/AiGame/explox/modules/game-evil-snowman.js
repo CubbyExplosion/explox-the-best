@@ -1,11 +1,11 @@
 // game-evil-snowman.js - the Evil Snowman (Christmas boss).
 // Uses the game's own killers[] fight system, so punches, weapons and grenades already hurt him.
 // He chases you, throws hard snowballs from a distance and smacks you up close.
-// Appears about every 4 minutes during the Christmas event (Dec 1 - Jan 6), never in the Safe Zone.
-// Beat him for 3,000 S.I.P. + 30 Elite. Testing: window.exEvilSnowman.spawn()
+// Huge ICE CUBE spawners stand around the world (Christmas event, Dec 1 - Jan 6). Each one makes a snowman
+// every ~100 s while you are near. They throw snowballs. Beat one for 1,500 S.I.P. + 15 Elite. Testing: window.exEvilSnowman.spawn()
 (function () {
   "use strict";
-  const HP = 600, SPEED = 4.6, RESPAWN_S = 240, FIRST_S = 75, REWARD_SIP = 3000, REWARD_ELITE = 30;
+  const HP = 600, SPEED = 4.6, RESPAWN_S = 240, CUBE_S = 100, MAX_ALIVE = 3, WAKE = 140, REWARD_SIP = 1500, REWARD_ELITE = 15;
   const LINES = ["Winter is MINE!", "I will freeze Christmas!", "Come closer... it is cold!", "No presents for you!", "Hahaha! Brrr!", "Melt?! NEVER!"];
   let nextAt = 0, snowballs = [], lastLine = 0, ready = false;
   const active = () => { try { return window.exXmas && window.exXmas.active(); } catch (e) { return false; } };
@@ -37,15 +37,17 @@
     return g;
   }
 
-  function spawn() {
+  function spawn(cube) {
     if (typeof killers === "undefined" || typeof playerGroup === "undefined" || !playerGroup || typeof scene === "undefined") return null;
-    if (killers.some(k => k.alive && k.evilSnowman)) return null;
+    if (!cube && killers.some(k => k.alive && k.evilSnowman)) return null;
     let x, z, tries = 0;
-    do { const a = Math.random() * 6.283, d = 38 + Math.random() * 12; x = playerGroup.position.x + Math.cos(a) * d; z = playerGroup.position.z + Math.sin(a) * d; } while (safeAt(x, z) && ++tries < 12);
+    if (cube) { const a = Math.random() * 6.283; x = cube.x + Math.cos(a) * 9; z = cube.z + Math.sin(a) * 9; }
+    else do { const a = Math.random() * 6.283, d = 38 + Math.random() * 12; x = playerGroup.position.x + Math.cos(a) * d; z = playerGroup.position.z + Math.sin(a) * d; } while (safeAt(x, z) && ++tries < 12);
     const mesh = buildMesh(x, z);
-    const k = { id: "evilSnowman" + Date.now(), x, z, hp: HP, maxHp: HP, mesh, alive: true, speed: SPEED, attackTimer: 0, atkInterval: 1.0, revealed: true, evilSnowman: true, throwT: 2 };
+    const k = { id: "evilSnowman" + Date.now(), x, z, hp: HP, maxHp: HP, mesh, alive: true, speed: SPEED, attackTimer: 0, atkInterval: 1.0, revealed: true, evilSnowman: true, throwT: 2, cube: cube || null };
+    if (cube) cube.kid = k;
     killers.push(k);
-    try { showNotif("An EVIL SNOWMAN is attacking! Fight him (he has " + HP + " HP)!"); sfx.tense(); } catch (e) {}
+    try { showNotif("An EVIL SNOWMAN climbs out of the ice cube! He has " + HP + " HP."); sfx.tense(); } catch (e) {}
     return k;
   }
 
@@ -71,6 +73,11 @@
     k.mesh.rotation.y = Math.atan2(dx, dz);
     k.mesh.position.y = Math.abs(Math.sin(performance.now() / 260)) * 0.25;           // angry bounce
     if (safeAt(p.x, p.z)) return;                                                       // cannot reach you in the Safe Zone
+    if (k.cube && dist > 75) {                                                          // too far: wander back to his ice cube
+      const hx = k.cube.x - k.x, hz = k.cube.z - k.z, hd = Math.hypot(hx, hz);
+      if (hd > 8) { k.x += hx / hd * k.speed * 0.6 * dt; k.z += hz / hd * k.speed * 0.6 * dt; k.mesh.position.x = k.x; k.mesh.position.z = k.z; k.mesh.rotation.y = Math.atan2(hx, hz); }
+      return;
+    }
     if (dist < 3.2) {
       k.attackTimer += dt;
       if (k.attackTimer > 1.0) { k.attackTimer = 0; if (!(typeof isEvilImmune === "function" && isEvilImmune())) damagePlayer(12 + Math.floor(Math.random() * 8), "the Evil Snowman"); }
@@ -90,7 +97,50 @@
     scene.add(g); setTimeout(() => scene.remove(g), 90000);
     try { (queueEarning._orig || queueEarning)(REWARD_SIP, REWARD_ELITE, "Evil Snowman defeated"); } catch (e) {}
     try { sfx.boom(); showNotif("The Evil Snowman MELTED! +" + REWARD_SIP.toLocaleString() + " S.I.P. and +" + REWARD_ELITE + " Elite. He will be back later..."); } catch (e) {}
+    if (k.cube) { k.cube.kid = null; k.cube.nextAt = Date.now() + CUBE_S * 1000; }
     nextAt = Date.now() + RESPAWN_S * 1000;
+  }
+
+
+  // ---------- huge ice cube spawners ----------
+  let cubes = null;
+  function rnd(seed) { let a = seed; return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; }; }
+  function clear(x, z) {
+    let best = Infinity;
+    try { for (const c of CITY_COLS) { const dx = Math.max(0, Math.abs(x - c.cx) - c.hw), dz = Math.max(0, Math.abs(z - c.cz) - c.hd); best = Math.min(best, Math.hypot(dx, dz)); } } catch (e) {}
+    try { for (const l of LOC_ZONES) best = Math.min(best, Math.hypot(x - l.x, z - l.z) - l.r); } catch (e) {}
+    return best;
+  }
+  function buildCube(x, z) {
+    const g = new THREE.Group(); g.position.set(x, 0, z);
+    const ice = new THREE.MeshPhongMaterial({ color: 0x9fe0ff, emissive: 0x1c6a99, transparent: true, opacity: 0.72, shininess: 90 });
+    const big = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), ice); big.position.y = 5; g.add(big);
+    const core = new THREE.Mesh(new THREE.BoxGeometry(5, 5, 5), new THREE.MeshLambertMaterial({ color: 0x3a8fd0, emissive: 0x0b3a66 })); core.position.y = 5; g.add(core);
+    const frost = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.7, 10.6), new THREE.MeshLambertMaterial({ color: 0xffffff })); frost.position.y = 10.3; g.add(frost);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.5, 11.5), new THREE.MeshLambertMaterial({ color: 0xdff4ff })); base.position.y = 0.25; g.add(base);
+    const im = new THREE.MeshPhongMaterial({ color: 0xcdf1ff, transparent: true, opacity: 0.85 });
+    for (let i = 0; i < 14; i++) { const t = i / 14 * 4, side = Math.floor(t), u = (t - side) * 10.4 - 5.2, len = 1.6 + (i % 3) * 0.9;
+      const ic = new THREE.Mesh(new THREE.ConeGeometry(0.28, len, 5), im); ic.rotation.x = Math.PI;
+      const px = side === 0 ? u : side === 1 ? 5.3 : side === 2 ? -u : -5.3, pz = side === 0 ? 5.3 : side === 1 ? u : side === 2 ? -5.3 : -u;
+      ic.position.set(px, 9.9 - len / 2, pz); g.add(ic); }
+    // angry glowing eyes inside the ice so it is clearly the Evil Snowman's cube
+    [-1, 1].forEach(s => { const e = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.3), new THREE.MeshBasicMaterial({ color: 0xff1010 })); e.position.set(s * 1.6, 6.2, 5.05); g.add(e);
+      const br = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.28, 0.3), new THREE.MeshBasicMaterial({ color: 0x111111 })); br.position.set(s * 1.6, 7.1, 5.05); br.rotation.z = s * 0.5; g.add(br); });
+    const cv = document.createElement("canvas"); cv.width = 512; cv.height = 96; const c = cv.getContext("2d");
+    c.fillStyle = "rgba(10,40,80,.85)"; c.fillRect(0, 0, 512, 96); c.fillStyle = "#fff"; c.font = "bold 40px Arial"; c.textAlign = "center"; c.fillText("EVIL SNOWMAN ICE CUBE", 256, 60);
+    const tag = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, side: THREE.DoubleSide })); tag.position.y = 13; g.add(tag);
+    scene.add(g);
+    try { CITY_COLS.push({ cx: x, cz: z, hw: 5.5, hd: 5.5, _icecube: true }); } catch (e) {}
+    return g;
+  }
+  function makeCubes() {
+    if (cubes || typeof scene === "undefined" || typeof THREE === "undefined" || typeof CITY_COLS === "undefined" || !scene) return;
+    cubes = []; const R = rnd(2612); let tries = 0;
+    while (cubes.length < 8 && tries++ < 4000) {
+      const a = R() * 6.283, d = 110 + R() * 190, x = Math.cos(a) * d, z = 15 + Math.sin(a) * d;
+      if (clear(x, z) < 22 || safeAt(x, z) || cubes.some(q => Math.hypot(q.x - x, q.z - z) < 110)) continue;
+      cubes.push({ x, z, mesh: buildCube(x, z), kid: null, nextAt: 0 });
+    }
   }
 
   function hook() {
@@ -104,12 +154,16 @@
     hook();
     if (!ready || typeof playerGroup === "undefined" || !playerGroup) return;
     if (snowballs.length && !(typeof killers !== "undefined" && killers.some(k => k.alive && k.evilSnowman))) { snowballs.forEach(b => scene.remove(b.m)); snowballs = []; }
-    if (!active()) return;
-    if (!nextAt) nextAt = Date.now() + FIRST_S * 1000;
-    if (Date.now() >= nextAt) {
-      const inGame = !!document.getElementById("exmasHud") && getComputedStyle(document.getElementById("exmasHud")).display !== "none";
-      if (inGame && !safeAt(playerGroup.position.x, playerGroup.position.z) && !(typeof isPeacefulMode === "function" && isPeacefulMode())) { spawn(); nextAt = Date.now() + RESPAWN_S * 1000; }
-    }
+    if (!active()) { if (cubes) cubes.forEach(c => { c.mesh.visible = false; }); return; }
+    makeCubes();
+    const inGame = !!document.getElementById("exmasHud") && getComputedStyle(document.getElementById("exmasHud")).display !== "none";
+    if (!cubes || !inGame || (typeof isPeacefulMode === "function" && isPeacefulMode())) return;
+    cubes.forEach(c => c.mesh.visible = true);
+    const alive = killers.filter(k => k.alive && k.evilSnowman).length, p = playerGroup.position;
+    cubes.forEach(c => {
+      if (c.kid && !c.kid.alive) c.kid = null;
+      if (alive < MAX_ALIVE && !c.kid && Date.now() >= (c.nextAt || 0) && Math.hypot(c.x - p.x, c.z - p.z) < WAKE) { spawn(c); c.nextAt = Date.now() + CUBE_S * 1000; }
+    });
   }, 1000);
-  window.exEvilSnowman = { spawn, HP, tick: tickSnowman };
+  window.exEvilSnowman = { spawn, HP, tick: tickSnowman, cubes: () => cubes };
 })();
