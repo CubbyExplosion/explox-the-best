@@ -68,7 +68,7 @@ const CITY_ZONES = [
   { x:110, z:-13, r:8,  label:'🍽️ The Diner – Order a real meal!',  action: () => openRestaurant()},
   { x:160, z:-13, r:8,  label:'🏪 Your Store',    action: () => interactWithStorePlot()},
   { x:40,  z:93,  r:9,  label:'🕹️ Enter Pixel Palace Arcade', action: () => enterArcade()},
-  { x:-10, z:-95, r:9,  label:'🏟️ Enter Sports Park', action: () => enterSportsPark()},
+  { x:-15, z:-197, r:9,  label:'🏟️ Enter Sports Park', action: () => enterSportsPark()},
   { x:-40, z:74,  r:5,  label:'🏥 City Hospital – See a Doctor!', action: () => enterHospital()},
   { x:SEA_EXIT.x, z:SEA_EXIT.z, r:9, label:'🌊 Enter the Sea', action: () => enterSea()},
   // Real bug found live (user report: "can't get in church") — r:10 exactly equals the building's

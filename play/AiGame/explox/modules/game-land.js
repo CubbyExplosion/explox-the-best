@@ -3173,7 +3173,7 @@ const MOVIE_BOSS_DEFS = CINEMA_MOVIES.map((m, i) => {
 });
 const MOVIE_FIGHT_SPAWN = { x:110000, z:0 }; // own lane, the one free slot between RobotArena(90000)/CountryHotel(100000) and AirportLounge(120000)
 const SPORTS_SPAWN = { x:130000, z:0 }; // own lane, next free one after AirportLounge(120000) — user's own ask: "sports"
-const SPORTS_EXIT = { x:-10, z:-95 }; // real-world gate, just south of The Park (which had no room left)
+const SPORTS_EXIT = { x:-15, z:-197 }; // real-world gate, just south of The Park (which had no room left)
 let inSportsPark = false;
 let soccerGoalieMesh = null;
 const BB_SHOOT_SPOT = { x:SPORTS_SPAWN.x-25, z:SPORTS_SPAWN.z+3 };

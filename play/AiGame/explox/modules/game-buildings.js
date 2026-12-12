@@ -163,9 +163,9 @@ function buildCity() {
 
   // SPORTS PARK ENTRANCE — real gate just south of the park proper, teleports into its own
   // pocket space (same trick as House/Prison/Arcade) since the park itself has no free room left.
-  box(0.5,4,0.5, 0x555555,-16,2,-95); box(0.5,4,0.5, 0x555555,-4,2,-95);
-  box(12,0.6,0.5, 0xdd6622,-10,4.2,-95);
-  buildSign('🏟️ SPORTS PARK',-10,5.3,-95);
+  box(0.5,4,0.5, 0x555555,-21,2,-197); box(0.5,4,0.5, 0x555555,-9,2,-197);
+  box(12,0.6,0.5, 0xdd6622,-15,4.2,-197);
+  buildSign('🏟️ SPORTS PARK',-15,5.3,-197);   // moved far south, well away from the Everything Stand
 
   // CITY HALL
   box(30,22,24, 0xe8dcc8,0,11,-35); box(30,1,24, 0xd4c8b0,0,22.5,-35);

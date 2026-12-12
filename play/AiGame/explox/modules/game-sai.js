@@ -44,7 +44,7 @@ const SAI_LOCATIONS = [
   { label:'Library',         x:-75,  z:60,   color:'#c9a876', emoji:'📚' },
   { label:'School',          x:70,   z:60,   color:'#3388cc', emoji:'🏫' },
   { label:'Hospital',        x:-40,  z:74,   color:'#ff5566', emoji:'🏥' },
-  { label:'Sports Park',     x:-10,  z:-95,  color:'#33cc66', emoji:'🏟️' },
+  { label:'Sports Park',     x:-15,  z:-197,  color:'#33cc66', emoji:'🏟️' },
   { label:'The Sea',         x:220,  z:90,   color:'#00aaff', emoji:'🌊' },
 ];
 // World-zoom markers for the SAI map — kept OUT of SAI_LOCATIONS on purpose: that array also
@@ -187,7 +187,7 @@ const SAI_KB = [
   { keys:['global chat','chat with other players','talk to other players','dev talk','message the admin','message the developer'], reply:'💬 Press Enter (or open ☰ Menu → CHAT) in ONLINE mode to talk with every other player in the world in real time — there is an emoji picker too! Switch it to Dev Talk mode to send a message straight and private to the developer instead.' },
   { keys:['weather','rain','snowstorm','thunderstorm','fog','hills','terrain'], reply:'🌦️ The weather actually changes on its own — clear skies, rain, thunderstorms with real lightning, snow, fog, or breezy leaves, all shifting over real time and matching the season. Open ground like The Park, Whispering Woods, Sunset Plains, and the land around each country now has real rolling hills too!' },
   { keys:['hospital','doctor','sick','heal me'], reply:'🏥 City Hospital is at x=-40, z=74. See the Doctor for 80 S.I.P. to fully heal AND cure being sick — the one real fix for the Sickness system!' },
-  { keys:['sports park','basketball','soccer','baseball','bowling','gym'], reply:'🏟️ Sports Park is at x=-10, z=-95 — shoot real hoops, take a penalty kick, swing at baseball, roll a bowling ball, or hit the gym for a real workout buff, all in one place!' },
+  { keys:['sports park','basketball','soccer','baseball','bowling','gym'], reply:'🏟️ Sports Park is at x=-15, z=-197 — shoot real hoops, take a penalty kick, swing at baseball, roll a bowling ball, or hit the gym for a real workout buff, all in one place!' },
   { keys:['sea','swim','beach','ocean'], reply:'🌊 The Sea is at x=220, z=90 — a real sandy beach with real swimmable water. Walk in to swim (you move slower, like real swimming), then press Jump to dive under or surface!' },
   { keys:['prison','jail','arrest','escape prison','wanted level'], reply:"🔒 Get arrested and you serve real time in a real Cell Block — talk to cellmates Rocco and Dusty, work out for good behavior (-10s off your sentence), or dig at the loose brick 5 times to escape (time it between guard patrols, or you're caught and it costs you +15s)!" },
   { keys:['robot war','robot war kingdoms','robot army'], reply:"🤖 Robot War (Mini Games panel) is a real 100-level campaign across 5 Kingdoms on an overworld map — command your army and take down every faction's boss, ending with The Overlord. Build up your own Castle for a real Army Cap + Defense bonus, and buy a rideable vehicle in the Garage (Scrap Racer bike, Siege Hauler tank, or Titan Frame mech) — a totally separate system from the main city's Car Dealership!" },
