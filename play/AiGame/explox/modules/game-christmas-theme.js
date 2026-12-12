@@ -185,7 +185,10 @@
     { name: "Silent Night", bpm: 84, bells: false, tune: "g4:1.5 a4:.5 g4:1 e4:3 g4:1.5 a4:.5 g4:1 e4:3 d5:2 d5:1 b4:3 c5:2 c5:1 g4:3 a4:2 a4:1 c5:1.5 b4:.5 a4:1 g4:1.5 a4:.5 g4:1 e4:3 a4:2 a4:1 c5:1.5 b4:.5 a4:1 g4:1.5 a4:.5 g4:1 e4:3 d5:2 d5:1 f5:1.5 d5:.5 b4:1 c5:3 e5:3 c5:1 g4:1 e4:1 g4:1.5 f4:.5 d4:1 c4:3" },
     { name: "Deck the Halls", bpm: 132, bells: true, tune: "g4:1.5 f4:.5 e4:1 c4:1 d4:1 e4:1 f4:1 d4:1 e4:.5 f4:.5 g4:1 a4:1 b4:1 c5:1 c5:1 b4:1 a4:1 g4:1.5 f4:.5 e4:1 c4:1 d4:1 e4:1 f4:1 d4:1 e4:.5 f4:.5 g4:1 a4:1 b4:1 c5:1 c5:1 b4:1 a4:1 g4:3 r:1" },
     { name: "Joy to the World", bpm: 112, bells: false, tune: "c5:1.5 b4:.5 a4:1.5 g4:.5 f4:1 e4:1 d4:1 c4:2 g4:1 a4:1 a4:1.5 b4:.5 b4:1 c5:1 c5:2 c5:1 c5:1 b4:1 a4:1 g4:1.5 g4:.5 f4:1 e4:1 c5:1 c5:1 b4:1 a4:1 g4:1.5 g4:.5 f4:1 e4:1 e4:1 e4:1 e4:1 e4:1 e4:.5 f4:.5 g4:2 f4:.5 e4:.5 d4:1 d4:1 d4:1 d4:.5 e4:.5 f4:2 e4:.5 d4:.5 c4:1 c5:2 a4:1 g4:1.5 f4:.5 e4:1 f4:1 e4:1 d4:1 c4:3" },
-    { name: "Jolly Old Saint Nicholas", bpm: 120, bells: true, tune: "e4:1 e4:1 e4:1 e4:1 g4:1 g4:1 g4:2 a4:1 a4:1 g4:1 e4:1 d4:2 c4:2 e4:1 e4:1 e4:1 e4:1 g4:1 g4:1 g4:2 a4:1 a4:1 g4:1 f4:1 e4:2 d4:2 d4:1 d4:1 d4:1 d4:1 f4:1 f4:1 f4:2 g4:1 a4:1 g4:1 f4:1 e4:2 c4:2 e4:1 e4:1 g4:1 g4:1 a4:1 f4:1 d4:1 g4:1 c4:4" }
+    { name: "Jolly Old Saint Nicholas", bpm: 120, bells: true, tune: "e4:1 e4:1 e4:1 e4:1 g4:1 g4:1 g4:2 a4:1 a4:1 g4:1 e4:1 d4:2 c4:2 e4:1 e4:1 e4:1 e4:1 g4:1 g4:1 g4:2 a4:1 a4:1 g4:1 f4:1 e4:2 d4:2 d4:1 d4:1 d4:1 d4:1 f4:1 f4:1 f4:2 g4:1 a4:1 g4:1 f4:1 e4:2 c4:2 e4:1 e4:1 g4:1 g4:1 a4:1 f4:1 d4:1 g4:1 c4:4" },
+    { name: "O Christmas Tree", bpm: 101, bells: false, tune: "g3:1 c4:1.5 c4:.5 c4:1 d4:1 e4:1.5 e4:.5 e4:1 e4:1 d4:1 e4:1 f4:2 d4:1 g3:1 d4:1.5 d4:.5 d4:1 d4:1 f4:1.5 f4:.5 f4:1 f4:1 e4:1 f4:1 g4:2 g4:1 g3:1 c4:1.5 c4:.5 c4:1 d4:1 e4:1.5 e4:.5 e4:1 e4:1 d4:1 e4:1 f4:2 d4:1 a4:1.5 g4:.5 f4:1 e4:1 d4:1 g3:1 c4:3" },
+    { name: "Away in a Manger", bpm: 92, bells: false, tune: "g4:1 c5:1.5 c5:.5 c5:1 c5:1.5 b4:.5 a4:1 g4:2 g4:1 a4:1 c5:1 c5:1 d5:1 e5:1 d5:1 c5:2 g4:1 c5:1.5 c5:.5 c5:1 c5:1.5 b4:.5 a4:1 g4:2 g4:1 a4:1 c5:1 c5:1 d5:1 e5:1 d5:1 c5:2 e5:1 e5:1.5 e5:.5 e5:1 d5:1.5 c5:.5 d5:1 e5:2 e5:1 d5:1 c5:1 a4:1 g4:1 a4:1 g4:1 e4:2 c5:1 c5:3" },
+    { name: "Up on the Housetop", bpm: 145, bells: true, tune: "g4:1 e4:.5 g4:.5 e4:1 c4:1 g4:1 e4:.5 g4:.5 e4:1 c4:1 a4:1 a4:1 g4:1 f4:1 g4:1 e4:1 c4:2 f4:1 d4:.5 f4:.5 d4:1 b3:1 f4:1 d4:.5 f4:.5 d4:1 b3:1 g4:1 g4:1 f4:1 e4:1 d4:1 g4:1 c5:2 g4:1 e4:.5 g4:.5 e4:1 c4:1 a4:1 a4:1 g4:1 f4:1 g4:1 e4:1 c4:3 r:1" }
   ];
   let actx = null, master = null, echo = null, muted = false, started = false, cur = -1, runId = 0, order = [], stopT = 0;
   function ctx() {
@@ -225,13 +228,13 @@
   }
   // The songs are real recordings made in my little music studio (piano, strings, bass, bells, soft drums, hall reverb).
   // If a recording cannot load, the built-in synth plays the same song instead.
-  const FILES = ["01-jingle-bells", "02-we-wish-you", "03-silent-night", "04-deck-the-halls", "05-joy-to-the-world", "06-jolly-old-st-nicholas"];
+  const FILES = ["01-jingle-bells", "02-we-wish-you", "03-silent-night", "04-deck-the-halls", "05-joy-to-the-world", "06-jolly-old-st-nicholas", "07-o-christmas-tree", "08-away-in-a-manger", "09-up-on-the-housetop"];
   let el = null;
   function stopAll() { runId++; clearTimeout(stopT); if (el) { try { el.pause(); } catch (e) { } el.onended = el.onerror = null; el = null; } }
   function playSong(i) {
     stopAll(); cur = i;
     try {
-      const a = new Audio("AiGame/explox/music/christmas/" + FILES[i] + ".mp3?v=2");
+      const a = new Audio("AiGame/explox/music/christmas/" + FILES[i] + ".mp3?v=3");
       a.volume = 0.85; a.muted = muted; el = a;
       a.onended = () => { if (el === a) playSong(next(i)); };
       a.onerror = () => { if (el === a) { el = null; playSynth(i); } };
