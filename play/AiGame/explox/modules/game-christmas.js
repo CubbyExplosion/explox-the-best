@@ -258,7 +258,7 @@
   }
 
   // ---------- HUD and Santa panel ----------
-  let hudEl = null, panel = null, panelOpen = false, hintUntil = 0;
+  let hudEl = null, panel = null, panelOpen = false, panelClosed = false, hintUntil = 0;
   function hintText(near) {
     try {
       const f = new THREE.Vector3(); camera.getWorldDirection(f); const fx = f.x, fz = f.z, fl = Math.hypot(fx, fz) || 1;
@@ -319,14 +319,17 @@
     try { kind === "w" ? equipWeapon(id) : equipArmor(id); } catch (e) { }
     save(); renderPanel();
   }
+  function closePanel() { panelClosed = true; panelOpen = false; if (panel) panel.style.display = "none"; }
+  addEventListener("keydown", e => { if (e.key === "Escape" && panelOpen) closePanel(); });
   function renderPanel() {
     const n = window.EXXMAS.found.length, cl = window.EXXMAS.claimed, dailyOk = window.EXXMAS.daily !== today();
-    panel.innerHTML = '<h3>Santa says: Ho ho ho!</h3><p>You found <b>' + n + ' / ' + TOTAL + '</b> presents. They are small and well hidden! Watch the cold / warm / HOT meter.</p><div class="bar"><i style="width:' + (n / TOTAL * 100) + '%"></i></div>' +
+    panel.innerHTML = '<button data-close="1" style="position:sticky;top:0;float:right;background:#b71c1c;margin:0 0 4px 6px;padding:5px 12px">Close (Esc)</button><h3>Santa says: Ho ho ho!</h3><p>You found <b>' + n + ' / ' + TOTAL + '</b> presents. They are small and well hidden! Watch the cold / warm / HOT meter.</p><div class="bar"><i style="width:' + (n / TOTAL * 100) + '%"></i></div>' +
       PRIZES.map(z => '<div class="pz">' + (cl[z.n] ? "&#10004; " : n >= z.n ? "&#127873; " : "") + z.label + '</div>').join("") +
       '<div>' + PRIZES.map(z => '<button data-p="' + z.n + '" ' + (n >= z.n && !cl[z.n] ? "" : "disabled") + '>' + (cl[z.n] ? "Claimed" : "Claim " + z.n) + '</button>').join("") + '</div>' +
       '<div><button data-h="1">Buy a hint (' + HINT_COST + ' S.I.P.): shows which way the nearest present is for 30 s</button></div>' +
       '<h3 style="margin-top:10px">Santa\'s LIMITED shop (only until Jan 6)</h3>' + shopHtml() +
       '<div><button data-d="1" ' + (dailyOk ? "" : "disabled") + '>' + (dailyOk ? "Open today's gift (" + DAILY_SIP + " S.I.P.)" : "Come back tomorrow for a new gift") + '</button></div>';
+    const cb = panel.querySelector("[data-close]"); if (cb) cb.onclick = closePanel;
     panel.querySelectorAll("[data-p]").forEach(b => b.onclick = () => claim(+b.dataset.p));
     panel.querySelectorAll("[data-xw]").forEach(b => b.onclick = () => buyGear("w", b.dataset.xw));
     panel.querySelectorAll("[data-xa]").forEach(b => b.onclick = () => buyGear("a", b.dataset.xa));
@@ -388,7 +391,9 @@
     if (out) {
       for (const m of presentMeshes.slice()) if (Math.hypot(m.x - p.x, m.z - p.z) < PICK_R) collect(m);
     }
-    const nearSanta = out && Math.hypot(p.x - SANTA.x, p.z - SANTA.z) < SANTA_R;
+    const inRange = out && Math.hypot(p.x - SANTA.x, p.z - SANTA.z) < SANTA_R;
+    if (!inRange) panelClosed = false;                       // walked away: next visit opens the window again
+    const nearSanta = inRange && !panelClosed;
     if (nearSanta !== panelOpen) { panelOpen = nearSanta; panel.style.display = nearSanta ? "block" : "none"; if (nearSanta) renderPanel(); }
     if (nearSanta && (claimable().length || window.EXXMAS.daily !== today())) { /* panel buttons are enabled */ }
     if (Math.floor(tt * 2) !== Math.floor((tt - dt) * 2)) hud();
