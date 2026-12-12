@@ -83,7 +83,91 @@
     welcomed = true; showNotif("Merry Christmas! Everyone is wearing a Santa hat. Find Santa's 25 hidden presents!");
   }
 
-  setInterval(() => { lights(); banner(); if (!raf) raf = requestAnimationFrame(snowLoop); hats(); welcome(); }, 1000);
+
+  // ---- your own Santa hat ----
+  function playerHat() {
+    if (typeof playerGroup === "undefined" || !playerGroup || playerGroup.getObjectByName("xmasHat")) return;
+    // the player is a rigged model (bones, no box head), so build the hat by hand and sit it on top of the head
+    const g = new THREE.Group(); g.name = "xmasHat";
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.12, 12), whiteM()); g.add(brim);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.6, 10), redM()); cone.position.set(0.03, 0.34, 0); cone.rotation.z = 0.15; g.add(cone);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), whiteM()); pom.position.set(0.12, 0.66, 0); g.add(pom);
+    g.position.y = 2.5; playerGroup.add(g);
+  }
+
+  // ---- snow on the roofs of the big buildings ----
+  let capped = new WeakSet(), capCount = 0;
+  function snowRoofs() {
+    if (typeof scene === "undefined" || !scene || typeof THREE === "undefined" || capCount > 350) return;
+    const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    let added = 0;
+    scene.children.forEach(o => {
+      if (added > 60 || capped.has(o)) return; capped.add(o);
+      const g = o.geometry && o.geometry.parameters; if (!o.isMesh || !g || !g.width || !g.height || !g.depth) return;
+      if (o.userData && (o.userData.xmasCap || o.userData.isNPC)) return;
+      if (g.height < 6 || g.width < 5 || g.depth < 5 || g.width > 90 || g.depth > 90 || o.rotation.x || o.rotation.z) return;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(g.width + 0.3, 0.45, g.depth + 0.3), m);
+      cap.position.set(o.position.x, o.position.y + g.height / 2 + 0.22, o.position.z); cap.rotation.y = o.rotation.y; cap.userData.xmasCap = true;
+      capped.add(cap); scene.add(cap); added++; capCount++;
+    });
+  }
+
+  // ---- candy canes and snowmen around the Christmas tree area ----
+  let decor = false;
+  function decorate() {
+    if (decor || typeof scene === "undefined" || !scene || typeof THREE === "undefined" || !window.exXmas) return;
+    decor = true;
+    const T = window.exXmas.TREE, g = new THREE.Group(); g.name = "xmasDecor";
+    const red = new THREE.MeshLambertMaterial({ color: 0xe53935 }), wh = new THREE.MeshLambertMaterial({ color: 0xffffff }), col = new THREE.MeshLambertMaterial({ color: 0x222222 }), car = new THREE.MeshLambertMaterial({ color: 0xff8a00 });
+    function cane(x, z) {
+      const c = new THREE.Group();
+      for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.3, 8), i % 2 ? wh : red); s.position.y = 0.15 + i * 0.3; c.add(s); }
+      for (let i = 0; i < 4; i++) { const a = i * 0.5, s = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.3, 8), i % 2 ? wh : red); s.position.set(Math.sin(a) * 0.35, 1.8 + Math.sin(a * 1.2) * 0.1 + i * 0.02, 0); s.rotation.z = -a; c.add(s); }
+      c.position.set(x, 0, z); g.add(c);
+    }
+    function man(x, z) {
+      const m = new THREE.Group();
+      [[0.8, 0.8], [0.6, 1.8], [0.42, 2.55]].forEach(q => { const b = new THREE.Mesh(new THREE.SphereGeometry(q[0], 10, 8), wh); b.position.y = q[1]; m.add(b); });
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.5, 6), car); nose.rotation.x = Math.PI / 2; nose.position.set(0, 2.55, 0.5); m.add(nose);
+      [-0.15, 0.15].forEach(e => { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), col); eye.position.set(e, 2.7, 0.38); m.add(eye); });
+      const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.5, 10), col); hat.position.y = 3.1; m.add(hat);
+      const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 10), col); hb.position.y = 2.86; m.add(hb);
+      m.position.set(x, 0, z); m.rotation.y = Math.atan2(T.x - x, T.z - z); g.add(m);
+    }
+    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; cane(T.x + Math.cos(a) * 5.4, T.z + Math.sin(a) * 5.4); }
+    man(T.x - 6.5, T.z - 3.5); man(T.x + 2, T.z + 7.5); man(T.x - 3, T.z + 8);
+    scene.add(g);
+  }
+
+  // ---- Christmas music (jingle bells, soft). Starts on your first click or key, mute button bottom-left ----
+  const NOTES = { E: 659.25, G: 783.99, C: 523.25, D: 587.33, F: 698.46, A: 880, B: 987.77 };
+  const TUNE = "E E E2 E E E2 E G C D E2 F F F F F E E E E D D E D G2 E E E2 E E E2 E G C D E2 F F F F F E E E G G F D C2".split(" ");
+  let actx = null, music = null, muted = false, started = false;
+  function playTune() {
+    if (muted || !actx) { music = setTimeout(playTune, 1500); return; }
+    let t = actx.currentTime + 0.1;
+    TUNE.forEach(n => {
+      const long = n.length > 1, f = NOTES[n[0]], d = long ? 0.62 : 0.31;
+      [f, f * 2].forEach((fr, k) => {
+        const o = actx.createOscillator(), gn = actx.createGain(); o.type = k ? "sine" : "triangle"; o.frequency.value = fr;
+        gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(k ? 0.012 : 0.04, t + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, t + d * 0.95);
+        o.connect(gn); gn.connect(actx.destination); o.start(t); o.stop(t + d);
+      });
+      t += d;
+    });
+    music = setTimeout(playTune, (t - actx.currentTime + 6) * 1000);
+  }
+  function startMusic() {
+    if (started) return; started = true;
+    try { actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); playTune(); } catch (e) {}
+    const b = document.createElement("button"); b.id = "exmasMusic"; b.textContent = "Music: on";
+    b.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:9999;background:#c62828;color:#fff;border:2px solid #fff;border-radius:8px;padding:5px 10px;font:bold 12px sans-serif;cursor:pointer;opacity:.85";
+    b.onclick = (e) => { e.stopPropagation(); muted = !muted; b.textContent = muted ? "Music: off" : "Music: on"; };
+    document.body.appendChild(b);
+  }
+  ["click", "keydown", "touchstart"].forEach(ev => addEventListener(ev, startMusic, { once: true, passive: true }));
+
+  setInterval(() => { playerHat(); snowRoofs(); decorate(); lights(); banner(); if (!raf) raf = requestAnimationFrame(snowLoop); hats(); welcome(); }, 1000);
   lights();
-  window.exChristmasTheme = { on, hats };
+  window.exChristmasTheme = { on, hats, snowRoofs, decorate, playerHat, startMusic };
 })();
