@@ -69,6 +69,65 @@
     ARMOR.forEach(a => { if (a.xmasLimited) a.craftOnly = !on; });
   } catch (e) { console.error("christmas gear", e); }
 
+  // ---- nicer looks for the limited gear: bows, candy stripes, sparkles, fur trim, icicles ----
+  (function looks() {
+    const M = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0x000000 });
+    const B = (w, h, d, c, x, y, z, e) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c, e)); m.position.set(x, y, z); return m; };
+    const sparkle = (x, y, z, r, c) => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(r), new THREE.MeshBasicMaterial({ color: c })); m.position.set(x, y, z); return m; };
+    function bow(g, y) {
+      [-1, 1].forEach(s => { const c = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.17, 4), M(0xd32f2f)); c.rotation.z = -s * Math.PI / 2; c.position.set(s * 0.1, y, 0.05); g.add(c); });
+      g.add(B(0.07, 0.07, 0.07, 0x1b8f3a, 0, y, 0.05)); g.add(B(0.05, 0.2, 0.03, 0x1b8f3a, 0.04, y - 0.12, 0.05));
+    }
+    const origW = window.buildWeaponVisual || buildWeaponVisual;
+    window.buildWeaponVisual = buildWeaponVisual = function (id) {
+      const base = origW.apply(this, arguments);
+      if (!base || typeof id !== "string" || id.indexOf("xmas_") !== 0) return base;
+      const g = new THREE.Group(); g.add(base);
+      const gun = id === "xmas_frostblaster";
+      bow(g, gun ? 0.05 : -0.28);
+      if (id === "xmas_candysword" || id === "xmas_iciclespear") for (let i = 0; i < 5; i++) g.add(B(0.1, 0.07, 0.1, i % 2 ? 0xffffff : 0xd32f2f, 0, -0.1 + i * 0.16, 0.0));
+      if (id === "xmas_gingerclub") [[0, .3], [.06, .15], [-.06, .0], [.05, -.1]].forEach(q => g.add(B(0.05, 0.05, 0.05, 0xffffff, q[0], q[1], 0.08)));
+      if (id === "xmas_nuthammer") g.add(B(0.2, 0.06, 0.2, 0xffd54f, 0, 0.02, 0, 0x553300));
+      if (id === "xmas_reindeeraxe") [-1, 1].forEach(s => { const a = B(0.04, 0.3, 0.04, 0x8d5a2b, s * 0.1, 0.62, 0); a.rotation.z = -s * 0.4; g.add(a); });
+      if (id === "xmas_sackmace") g.add(B(0.22, 0.12, 0.22, 0xffffff, 0, 0.02, 0));
+      const sc = (id === "xmas_snowdagger" || id === "xmas_iciclespear" || gun) ? 0xbfefff : 0xffe066;
+      g.add(sparkle(0.12, gun ? 0.2 : 0.5, 0.06, 0.05, sc)); g.add(sparkle(-0.1, gun ? -0.05 : 0.2, 0.06, 0.04, 0xffffff)); g.add(sparkle(0.02, gun ? 0.1 : 0.72, 0.0, 0.06, sc));
+      return g;
+    };
+    const origA = window.buildArmorVisual || buildArmorVisual;
+    window.buildArmorVisual = buildArmorVisual = function (id) {
+      const base = origA.apply(this, arguments);
+      if (!base || typeof id !== "string" || id.indexOf("xmas_") !== 0) return base;
+      // wraps around the whole torso (torso is 0.9 wide, 1.1 tall, centred at y 1.75) so it is really visible
+      const def = ARMOR.find(q => q.id === id), col = def ? def.color : 0xd32f2f;
+      const g = new THREE.Group(), fur = 0xffffff;
+      const trunk = id === "xmas_frozenarmor" ? new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.1, 0.62), new THREE.MeshLambertMaterial({ color: col, emissive: 0x1c6a99, transparent: true, opacity: 0.9 })) : new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.1, 0.62), M(col));
+      trunk.position.set(0, 1.75, 0); g.add(trunk);
+      g.add(B(1.08, 0.16, 0.7, fur, 0, 2.3, 0)); g.add(B(1.08, 0.16, 0.7, fur, 0, 1.22, 0));          // fluffy collar and hem
+      [-1, 1].forEach(s => g.add(B(0.4, 0.2, 0.55, id === "xmas_elfarmor" ? 0xd32f2f : fur, s * 0.62, 2.2, 0)));  // shoulder pads
+      g.add(B(1.02, 0.14, 0.66, id === "xmas_santaarmor" ? 0x111111 : 0x7a0f1c, 0, 1.5, 0));            // belt
+      g.add(B(0.26, 0.2, 0.06, 0xffd54f, 0, 1.5, 0.34, 0x553300));                                      // gold buckle
+      if (id === "xmas_santaarmor") g.add(B(0.1, 0.8, 0.06, fur, 0, 1.9, 0.33));                           // white coat stripe
+      if (id === "xmas_snowmanarmor") [1.95, 1.75, 1.35].forEach(y => g.add(B(0.14, 0.14, 0.06, 0x111111, 0, y, 0.33)));
+      if (id === "xmas_reindeerarmor") { [-1, 1].forEach(s => { const a = B(0.07, 0.5, 0.07, 0x5d3a1a, s * 0.62, 2.55, 0); a.rotation.z = -s * 0.4; g.add(a); }); g.add(B(0.2, 0.2, 0.06, 0xff2020, 0, 1.95, 0.33, 0x550000)); }
+      if (id === "xmas_frozenarmor") { [-1, 1].forEach(s => { const c = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.5, 5), new THREE.MeshBasicMaterial({ color: 0xcdf1ff })); c.position.set(s * 0.62, 2.55, 0); g.add(c); }); g.add(sparkle(0, 1.95, 0.36, 0.1, 0xffffff)); g.add(sparkle(-0.25, 1.6, 0.36, 0.06, 0xbfefff)); }
+      if (id === "xmas_elfarmor") [-1, 1].forEach(s => g.add(B(0.06, 0.3, 0.06, 0xffd54f, s * 0.3, 1.9, 0.33, 0x553300)));
+      return g;
+    };
+  })();
+
+  // ---- real-money Christmas packs (SHOP tab). The server (explox-server) sells them only Dec 1 - Jan 6. ----
+  try {
+    if (typeof CURRENCY_SHOP_PACKAGES !== "undefined" && xmasOn() && !CURRENCY_SHOP_PACKAGES.some(p => p.id === "xmas_all")) {
+      const wIds = XW.map(g => g.id).join(", ");
+      CURRENCY_SHOP_PACKAGES.unshift(
+        { id: "xmas_all", sip: 25000, elite: 100, label: "🎄 Christmas MEGA Pack (LIMITED)", desc: "All 8 limited Christmas weapons + all 5 limited Christmas armors + 25,000 S.I.P. + 100 Elite. Only sold until Jan 6!", price: "$9.00", vip: true },
+        { id: "xmas_weapons", sip: 0, elite: 0, label: "🎅 Christmas Weapon Pack (LIMITED)", desc: "All 8 limited Christmas weapons, from the Gingerbread Club to the Frostbite Blaster.", price: "$6.00" },
+        { id: "xmas_armor", sip: 0, elite: 0, label: "⛄ Christmas Armor Set (LIMITED)", desc: "All 5 limited Christmas armors: Elf, Snowman, Reindeer, Santa and Frozen.", price: "$5.00" }
+      );
+    }
+  } catch (e) { console.error("christmas packs", e); }
+
   window.EXXMAS = window.EXXMAS || { found: [], claimed: {}, daily: "" };
   window.exxmasFix = function (d) {
     const o = d && typeof d === "object" ? d : {};
