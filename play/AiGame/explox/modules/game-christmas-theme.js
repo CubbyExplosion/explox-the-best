@@ -209,7 +209,7 @@
     const s = actx.createBufferSource(); s.buffer = buf; const hp = actx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 6500; const g = actx.createGain(); g.gain.value = 0.05;
     s.connect(hp); hp.connect(g); g.connect(master); s.start(t);
   }
-  function playSong(i) {
+  function playSynth(i) {
     const my = ++runId; cur = i; clearTimeout(stopT);
     try { ctx(); if (actx.state === "suspended") actx.resume(); } catch (e) { return; }
     const S = SONGS[i], beat = 60 / S.bpm; let t = actx.currentTime + 0.25, beats = 0;
@@ -223,9 +223,25 @@
     stopT = setTimeout(() => { if (my === runId) playSong(next(i)); }, (t - actx.currentTime + 2.5) * 1000);
     if (muted) master.gain.value = 0;
   }
+  // The songs are real recordings made in my little music studio (piano, strings, bass, bells, soft drums, hall reverb).
+  // If a recording cannot load, the built-in synth plays the same song instead.
+  const FILES = ["01-jingle-bells", "02-we-wish-you", "03-silent-night", "04-deck-the-halls", "05-joy-to-the-world", "06-jolly-old-st-nicholas"];
+  let el = null;
+  function stopAll() { runId++; clearTimeout(stopT); if (el) { try { el.pause(); } catch (e) { } el.onended = el.onerror = null; el = null; } }
+  function playSong(i) {
+    stopAll(); cur = i;
+    try {
+      const a = new Audio("AiGame/explox/music/christmas/" + FILES[i] + ".mp3?v=1");
+      a.volume = 0.85; a.muted = muted; el = a;
+      a.onended = () => { if (el === a) playSong(next(i)); };
+      a.onerror = () => { if (el === a) { el = null; playSynth(i); } };
+      const pr = a.play(); if (pr && pr.catch) pr.catch(() => { if (el === a) { el = null; playSynth(i); } });
+      refreshPanel();
+    } catch (e) { playSynth(i); }
+  }
   function next(i) { if (!order.length) order = SONGS.map((_, k) => k).sort(() => Math.random() - 0.5); const k = order.indexOf(i); return order[(k + 1) % order.length]; }
   function startMusic() { if (started) return; started = true; playSong(Math.floor(Math.random() * SONGS.length)); makeBtn(); }
-  function setMuted(m) { muted = m; if (master) master.gain.value = muted ? 0 : 0.55; const b = document.getElementById("exmasMusic"); if (b) b.textContent = muted ? "Music: off" : "Music: on"; const mb = document.getElementById("musicBtn"); if (mb) mb.textContent = muted ? "🔇" : "🎵"; }
+  function setMuted(m) { muted = m; if (el) el.muted = m; if (master) master.gain.value = muted ? 0 : 0.55; const b = document.getElementById("exmasMusic"); if (b) b.textContent = muted ? "Music: off" : "Music: on"; const mb = document.getElementById("musicBtn"); if (mb) mb.textContent = muted ? "🔇" : "🎵"; }
   function makeBtn() {
     if (document.getElementById("exmasMusic")) return;
     const b = document.createElement("button"); b.id = "exmasMusic"; b.textContent = "Music: on";
@@ -250,7 +266,7 @@
     window.selectMusicTrack = function (i) { startMusic(); playSong(i); try { showNotif("Now playing: " + SONGS[i].name); } catch (e) { } };
     const op = HTMLAudioElement.prototype.play;
     HTMLAudioElement.prototype.play = function () {
-      try { if (/\/music\//.test(this.currentSrc || this.src || "")) { this.pause(); return Promise.resolve(); } } catch (e) { }
+      try { if (/\/music\//.test(this.currentSrc || this.src || "") && !/\/music\/christmas\//.test(this.currentSrc || this.src || "")) { this.pause(); return Promise.resolve(); } } catch (e) { }
       return op.apply(this, arguments);
     };
   } catch (e) { console.error("christmas music", e); }
