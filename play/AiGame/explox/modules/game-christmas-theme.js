@@ -84,6 +84,41 @@
   }
 
 
+  // ---- Christmas outfits: red/green clothes, striped scarves, elf hats, reindeer antlers ----
+  const SAYS = ["Merry Christmas!", "Ho ho ho!", "Happy holidays!", "Have you found Santa's presents?", "I love the snow!", "Jingle bells!", "I hope I get a gift!", "Santa is by the big tree!", "Season's greetings!", "Cookies for Santa!"];
+  function outfit(n, idx) {
+    if (n._xout || !n.group) return; n._xout = true;
+    const uniform = (window.exSmartNpcs && window.exSmartNpcs.isFighter && window.exSmartNpcs.isFighter(n)) || /Officer|Police|King|President|Guard/.test(n.role || "");
+    const kind = idx % 6;                                   // 0-2 normal, 3 elf, 4 reindeer, 5 candy-cane stripes
+    const ch = n.group.children, shirtCol = (idx % 2) ? 0xc62828 : 0x2e7d32;
+    if (!uniform) [1, 2, 3].forEach(i => { const c = ch[i]; if (c && c.material && c.material.color) c.material.color.setHex(kind === 3 ? 0x2e7d32 : shirtCol); });
+    const hat = n.group.getObjectByName("xmasHat");
+    if (kind === 3 && hat && !uniform) hat.children.forEach(c => { if (c.geometry && c.geometry.type === "ConeGeometry") c.material.color.setHex(0x1b8f3a); });
+    if (kind === 4 && hat && !uniform) {                    // reindeer: take off the hat, add antlers and a red nose
+      n.group.remove(hat);
+      const br = new THREE.MeshLambertMaterial({ color: 0x8d5a2b }), g = new THREE.Group(), head = ch[0], hy = head.position.y + 0.45;
+      [-1, 1].forEach(sd => { const a = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 0.1), br); a.position.set(sd * 0.32, 0.35, 0); a.rotation.z = -sd * 0.3; g.add(a);
+        const t = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.09), br); t.position.set(sd * 0.55, 0.55, 0); g.add(t); });
+      g.position.y = hy; n.group.add(g);
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.12), new THREE.MeshLambertMaterial({ color: 0xff2020 })); nose.position.set(0, head.position.y - 0.05, 0.5); n.group.add(nose);
+    }
+    // striped scarf for everybody (also the guards, it is cold)
+    const head = ch[0], sy = head.position.y - 0.5, sc = new THREE.Group();
+    for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.07, 0.6), new THREE.MeshLambertMaterial({ color: i % 2 ? 0xffffff : 0xd32f2f })); b.position.y = i * 0.07; sc.add(b); }
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.6, 0.1), new THREE.MeshLambertMaterial({ color: 0xd32f2f })); tail.position.set(0.3, -0.3, 0.33); sc.add(tail);
+    sc.position.y = sy; n.group.add(sc);
+  }
+  function outfits() { if (typeof npcs === "undefined") return; npcs.forEach((n, i) => { if (n && n.group && n._xhat) { try { outfit(n, i); } catch (e) { n._xout = true; } } }); }
+  let sayAt = 0;
+  function chatter() {
+    if (typeof npcs === "undefined" || typeof playerGroup === "undefined" || !playerGroup || typeof showSpeechBubble !== "function" || Date.now() < sayAt) return;
+    sayAt = Date.now() + 7000 + Math.random() * 9000;
+    const near = npcs.filter(n => n && n.group && !n.isDown && n.group.position.distanceTo(playerGroup.position) < 35);
+    if (!near.length) return;
+    const n = near[Math.floor(Math.random() * near.length)];
+    try { showSpeechBubble(n.group, n.name, SAYS[Math.floor(Math.random() * SAYS.length)]); } catch (e) {}
+  }
+
   // ---- your own Santa hat ----
   function playerHat() {
     if (typeof playerGroup === "undefined" || !playerGroup || playerGroup.getObjectByName("xmasHat")) return;
@@ -167,7 +202,7 @@
   }
   ["click", "keydown", "touchstart"].forEach(ev => addEventListener(ev, startMusic, { once: true, passive: true }));
 
-  setInterval(() => { playerHat(); snowRoofs(); decorate(); lights(); banner(); if (!raf) raf = requestAnimationFrame(snowLoop); hats(); welcome(); }, 1000);
+  setInterval(() => { playerHat(); snowRoofs(); decorate(); lights(); banner(); if (!raf) raf = requestAnimationFrame(snowLoop); hats(); outfits(); chatter(); welcome(); }, 1000);
   lights();
-  window.exChristmasTheme = { on, hats, snowRoofs, decorate, playerHat, startMusic };
+  window.exChristmasTheme = { on, hats, outfits, chatter, snowRoofs, decorate, playerHat, startMusic };
 })();
