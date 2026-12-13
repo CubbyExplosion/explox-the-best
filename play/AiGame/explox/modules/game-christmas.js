@@ -65,7 +65,7 @@
     });
     XA.forEach(g => { if (!ARMOR.some(a => a.id === g.id)) ARMOR.push({ id: g.id, name: g.name, cost: g.cost, reduction: g.reduction, color: g.color, xmasLimited: true }); });
     const on = xmasOn();
-    WEAPONS.forEach(w => { if (w.xmasLimited) w.craftOnly = !on; });
+    WEAPONS.forEach(w => { if (w.xmasLimited) w.craftOnly = true; }); // weapons are real money only
     ARMOR.forEach(a => { if (a.xmasLimited) a.craftOnly = !on; });
   } catch (e) { console.error("christmas gear", e); }
 
@@ -301,7 +301,7 @@
   }
   function claimable() { const f = window.EXXMAS.found.length; return PRIZES.filter(z => f >= z.n && !window.EXXMAS.claimed[z.n]); }
   function shopHtml() {
-    const row = (kind, o, extra, owned, eq) => '<div class="pz" style="display:flex;justify-content:space-between;gap:6px;align-items:center"><span>' + o.name + ' <small>(' + extra + ')</small></span><button data-x' + kind + '="' + o.id + '" ' + (eq ? "disabled" : "") + '>' + (eq ? "Equipped" : owned ? "Equip" : o.cost.toLocaleString() + " S.I.P.") + '</button></div>';
+    const row = (kind, o, extra, owned, eq) => '<div class="pz" style="display:flex;justify-content:space-between;gap:6px;align-items:center"><span>' + o.name + ' <small>(' + extra + ')</small></span><button data-x' + kind + '="' + o.id + '" ' + (eq ? "disabled" : "") + '>' + (eq ? "Equipped" : owned ? "Equip" : kind === "w" ? "$6.00 pack" : o.cost.toLocaleString() + " S.I.P.") + '</button></div>';
     let h = "";
     XW.forEach(g => { const owned = ownedWeapons.includes(g.id); h += row("w", g, "damage " + g.dmg, owned, typeof playerWeapon !== "undefined" && playerWeapon === g.id); });
     XA.forEach(g => { const owned = ownedArmor.includes(g.id); h += row("a", g, "blocks " + Math.round(g.reduction * 100) + "%", owned, typeof playerArmor !== "undefined" && playerArmor === g.id); });
@@ -310,6 +310,8 @@
   function buyGear(kind, id) {
     const g = (kind === "w" ? XW : XA).find(q => q.id === id); if (!g) return;
     const owned = kind === "w" ? ownedWeapons.includes(id) : ownedArmor.includes(id);
+    // any weapon button buys the whole real-money pack (all 8), handled by the payment server
+    if (!owned && kind === "w") { buyCurrencyPackage("xmas_weapons"); return; }
     if (!owned) {
       if (sipDollars < g.cost) { notify("You need " + g.cost.toLocaleString() + " S.I.P. for the " + g.name); return; }
       try { spendSip(g.cost); updateSIP(); } catch (e) { sipDollars -= g.cost; }
@@ -327,7 +329,7 @@
       PRIZES.map(z => '<div class="pz">' + (cl[z.n] ? "&#10004; " : n >= z.n ? "&#127873; " : "") + z.label + '</div>').join("") +
       '<div>' + PRIZES.map(z => '<button data-p="' + z.n + '" ' + (n >= z.n && !cl[z.n] ? "" : "disabled") + '>' + (cl[z.n] ? "Claimed" : "Claim " + z.n) + '</button>').join("") + '</div>' +
       '<div><button data-h="1">Buy a hint (' + HINT_COST + ' S.I.P.): shows which way the nearest present is for 30 s</button></div>' +
-      '<h3 style="margin-top:10px">Santa\'s LIMITED shop (only until Jan 6)</h3>' + shopHtml() +
+      '<h3 style="margin-top:10px">Santa\'s LIMITED shop (only until Jan 6)</h3><p>Weapons: real money, $6.00 gets all 8. Armor: S.I.P.</p>' + shopHtml() +
       '<div><button data-d="1" ' + (dailyOk ? "" : "disabled") + '>' + (dailyOk ? "Open today's gift (" + DAILY_SIP + " S.I.P.)" : "Come back tomorrow for a new gift") + '</button></div>';
     const cb = panel.querySelector("[data-close]"); if (cb) cb.onclick = closePanel;
     panel.querySelectorAll("[data-p]").forEach(b => b.onclick = () => claim(+b.dataset.p));

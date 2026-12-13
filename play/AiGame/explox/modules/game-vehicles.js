@@ -1214,6 +1214,7 @@ function listOwnedCar(id) {
 function listOwnedWeapon(id) {
   const w = WEAPONS.find(x => x.id === id);
   if(!w || !ownedWeapons.includes(id)) return;
+  if(w.xmasLimited) { showNotif('Christmas weapons can\'t be sold to other players.'); return; }
   if(ownedWeapons.length <= 1) { showNotif("❌ Can't sell your only weapon!"); return; }
   if(!pushListing('weapon', id, w.name, '', sellResaleValue(w.cost))) return;
   ownedWeapons = ownedWeapons.filter(x => x !== id);
