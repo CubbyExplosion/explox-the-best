@@ -469,7 +469,7 @@ function carLocationSpot(name) {
   return theme ? { x: theme.cx-600, z: theme.cz+1800 } : null;
 }
 function parkCarAtHome() {
-  if (!ownedCars.length) { showNotif("❌ You don't own a car yet! Buy one at the Car Dealership."); return; }
+  if (!ownedCars.length) { showNotif("❌ You don't own a car yet! Craft one at the Car Shop."); return; }
   if (carLocation === 'Home') { showNotif('🅿️ Your car is already parked here!'); return; }
   carLocation = 'Home';
   saveCurrentUser();
@@ -481,7 +481,7 @@ function parkCarAtHome() {
 // bigger ask that other players can actually SEE a parked car (syncPresence()/game-character.js).
 // Exact same shape as parkCarAtHome() above, just a different named spot.
 function parkCarAtUptownLot() {
-  if (!ownedCars.length) { showNotif("❌ You don't own a car yet! Buy one at the Car Dealership."); return; }
+  if (!ownedCars.length) { showNotif("❌ You don't own a car yet! Craft one at the Car Shop."); return; }
   if (carLocation === 'Uptown Lot') { showNotif('🅿️ Your car is already parked here!'); return; }
   carLocation = 'Uptown Lot';
   saveCurrentUser();
@@ -530,18 +530,13 @@ function refreshCarShopUI() {
     const d = document.createElement('div');
     d.className = 'shopItem';
     const eliteCost = def.priceElite ? ` + 💎 ${def.priceElite.toLocaleString()}` : '';
-    // "Craft but hard" — same shared formula as weapons/armor/mall items, plus the car's own
-    // existing priceElite premium (special vehicles) layered on top so crafting one never skips
-    // the Elite Coin gate buyCarItem() already enforces for them.
-    const craftCost = craftCostForPrice(def.price, def.id);
-    craftCost.elite = (craftCost.elite || 0) + (def.priceElite || 0);
-    const canCraft = !owned && canAffordCraftCost(craftCost);
+    // crafting is the only way to get one (recipes in game-vehicle-craft.js)
+    const canCraft = !owned && canAffordCraftCost(vehicleCraftCost(def));
     d.innerHTML = `<div class="siName">${def.emoji} ${def.name}</div>
-      <div class="siCost">💰 ${def.price.toLocaleString()} S.I.P.${eliteCost} &nbsp;|&nbsp; 🏎 Speed: ${def.speed}</div>
-      ${owned ? '' : `<div class="siCost" style="color:#8ac9ff;">🔨 ${craftCostForPriceText(craftCost)}</div>`}
+      <div class="siCost">🏎 Speed: ${def.speed}</div>
+      ${owned ? '' : vehicleRecipeHtml(def)}
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="shopBtn" ${owned?'disabled':''} onclick="buyCarItem(${i})">${owned?'✅ Owned':'Buy'}</button>
-        <button class="shopBtn" ${owned?'disabled':''} onclick="craftCarItem(${i})" style="background:${canCraft?'#2a4a6a':'#333'};" ${canCraft?'':'disabled'}>🔨 Craft</button>
+        <button class="shopBtn" onclick="craftCarItem(${i})" style="background:${canCraft?'#2a4a6a':'#333'};" ${canCraft?'':'disabled'}>${owned?'✅ Owned':'🔨 Craft'}</button>
       </div>`;
     list.appendChild(d);
   });
@@ -550,32 +545,17 @@ function refreshCarShopUI() {
   // Dealership modal is only ever S.I.P. purchases. The Tank itself is still parked right outside
   // on the lot regardless (dealershipTank above), free to walk up and drive either way.
 }
+// Vehicles can't be bought any more, only crafted (craftCarItem() below).
 function buyCarItem(idx) {
-  const def = CAR_CATALOG[idx];
-  if(ownedCars.includes(def.id)) { showNotif('You already own this car!'); return; }
-  const cost = def.price;
-  const eliteCost = def.priceElite || 0;
-  if(sipDollars < cost) { sfx.nope(); showNotif(`❌ Need ${cost.toLocaleString()} S.I.P.!`); return; }
-  if(eliteCoins < eliteCost) { sfx.nope(); showNotif(`❌ Need ${eliteCost.toLocaleString()} 💎 Elite too!`); return; }
-  spendSip(cost);
-  updateSIP();
-  if(eliteCost) { eliteCoins -= eliteCost; updateElite(); }
-  ownedCars.push(def.id);
-  saveCurrentUser();
-  spawnOwnedCars();
-  sfx.buy();
-  showNotif(`${def.emoji} ${def.name} purchased! Find it parked at the Car Shop!`);
-  refreshCarShopUI();
+  sfx.nope();
+  showNotif('🔨 Vehicles can\'t be bought. Craft one at the Car Shop!');
 }
-// "Craft but hard" path for CAR_CATALOG — same real granting code buyCarItem() uses
-// (ownedCars.push + spawnOwnedCars), paid for with craftCostForPrice()'s wood/scrap/material
-// recipe instead of S.I.P., plus the car's own priceElite premium if it has one.
+// The one way to get a car or jet: spend the materials from vehicleCraftCost().
 function craftCarItem(idx) {
   const def = CAR_CATALOG[idx];
   if(ownedCars.includes(def.id)) { showNotif('You already own this car!'); return; }
-  const cost = craftCostForPrice(def.price, def.id);
-  cost.elite = (cost.elite || 0) + (def.priceElite || 0);
-  if(!canAffordCraftCost(cost)) { sfx.nope(); showNotif(`❌ Need ${craftCostForPriceText(cost)}`); return; }
+  const cost = vehicleCraftCost(def);
+  if(!canAffordCraftCost(cost)) { sfx.nope(); showNotif(`❌ You need ${Object.keys(cost.mats).length} materials. Open the list in the Car Shop to see which ones are missing.`); return; }
   spendCraftCost(cost);
   ownedCars.push(def.id);
   saveCurrentUser();
@@ -1225,6 +1205,7 @@ function listOwnedCar(id) {
   const def = CAR_CATALOG.find(c => c.id === id);
   if(!def || !ownedCars.includes(id)) return;
   if(ownedCars.length <= 1) { showNotif("❌ Can't sell your only car!"); return; }
+  showNotif('🔨 Vehicles can\'t be sold to other players: everyone crafts their own.'); return;
   if(!pushListing('car', id, def.name, def.emoji, sellResaleValue(def.price))) return;
   ownedCars = ownedCars.filter(c => c !== id);
   saveCurrentUser();
@@ -1528,7 +1509,7 @@ function refreshFurnitureCounterUI() {
     const canCraft = !owned && canAffordCraftCost(craftCost);
     d.innerHTML = `<div class="siName">${def.emoji} ${def.name}</div>
       <div class="siCost">💰 ${def.price} S.I.P.</div>
-      ${owned ? '' : `<div class="siCost" style="color:#8ac9ff;">🔨 ${craftCostForPriceText(craftCost)}</div>`}
+      ${owned ? '' : vehicleRecipeHtml(def)}
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button class="shopBtn" ${owned?'disabled':''} onclick="buyFurniture(${i})">${owned?'✅ Placed':'Buy'}</button>
         <button class="shopBtn" ${owned?'disabled':''} onclick="craftFurniture(${i})" style="background:${canCraft?'#2a4a6a':'#333'};" ${canCraft?'':'disabled'}>🔨 Craft</button>
@@ -1873,7 +1854,7 @@ function refreshComputerShopUI() {
     const canCraft = !owned && canAffordCraftCost(craftCost);
     d.innerHTML = `<div class="siName">${def.emoji} ${def.name} <span style="color:#888;font-size:10px;">${def.full}</span></div>
       <div class="siCost">💰 ${cost.toLocaleString()} S.I.P.</div>
-      ${owned ? '' : `<div class="siCost" style="color:#8ac9ff;">🔨 ${craftCostForPriceText(craftCost)}</div>`}
+      ${owned ? '' : vehicleRecipeHtml(def)}
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button class="shopBtn" ${owned?'disabled':''} onclick="buyComputer(${i})">${owned?'✅ Owned':'Buy'}</button>
         <button class="shopBtn" ${owned?'disabled':''} onclick="craftComputer(${i})" style="background:${canCraft?'#2a4a6a':'#333'};" ${canCraft?'':'disabled'}>🔨 Craft</button>
@@ -3330,8 +3311,7 @@ function renderShopApp() {
   } else if (shopAppCategory === 'Cars') {
     rows = CAR_CATALOG.map((def,i) => { const owned = ownedCars.includes(def.id);
       return `<div class="shopItem"><div class="siName">${def.emoji} ${def.name}</div>
-        <div class="siCost">💰 ${def.price.toLocaleString()} S.I.P.${def.priceElite?` + 💎 ${def.priceElite}`:''}</div>
-        <button class="shopBtn" ${owned?'disabled':''} onclick="buyCarItem(${i})">${owned?'✅ Owned':'Buy'}</button></div>`;
+        <div class="siCost">${owned ? '✅ Owned' : '🔨 Craft only: go to the Car Shop'}</div></div>`;
     }).join('');
   } else if (shopAppCategory === 'Computers') {
     rows = COMPUTER_CATALOG.map((def,i) => { const owned = ownedComputers.includes(def.id);

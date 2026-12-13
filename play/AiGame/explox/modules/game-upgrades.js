@@ -19,7 +19,10 @@
   window.exupBagMax = () => 100 + EXUP.bag * 5;
   window.exupBagWeight = function () {
     let w = (+woodCount || 0) + (+scrapMetal || 0);
-    try { for (const k in playerInventory) { const it = playerInventory[k]; w += itemWeight(it) * (+it.qty || 1); } } catch (e) {}
+    let parts = null;
+    try { parts = new Set(MATERIALS.map(m => m.id)); } catch (e) {}
+    // crafting materials weigh nothing: a vehicle needs more than a thousand of them
+    try { for (const k in playerInventory) { if (parts && parts.has(k)) continue; const it = playerInventory[k]; w += itemWeight(it) * (+it.qty || 1); } } catch (e) {}
     return isFinite(w) ? w : 1e9;
   };
   // true (and a message) when adding `add` more weight would go over the max

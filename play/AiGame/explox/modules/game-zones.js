@@ -257,6 +257,8 @@ function tryCombatSwing() {
 // silent no-op — so pressing F always visibly fights, any time, whether or not it lands.
 function tryFightKey() {
   if (playerSeated || inCar || chargingPunch) return;
+  // with a gun, F shoots where you're aiming (arena and movie fights keep their own targeting)
+  if (isGunEquipped() && !inArenaBattle && !inMovieFight) { tryFireGun(); return; }
   if (!tryCombatSwing()) triggerSwing();
 }
 
@@ -272,36 +274,36 @@ function tryFightKey() {
 // proximity system for now; they're each their own pocket space anyway, not somewhere a free-aim
 // shot across the open world would ever reach.
 const GUN_RANGE = 70;
+const GUN_AIM_WIDTH = 2.2; // how far off the aim line a shot still counts
+// The bullet flies the way the camera is looking: the first enemy standing in that direction gets
+// hit, and if there is none you still see the bullet fly off that way.
 function tryFireGun() {
   if (!isGunEquipped() || !camera || !scene || playerSeated || inCar) return false;
-  const targets = []; // [{mesh, fn}]
-  robots.forEach(r => { if (r.alive && r.mesh) targets.push({ mesh:r.mesh, fn:() => fightRobot(r) }); });
-  rogueRobots.forEach(r => { if (r.alive && r.mesh) targets.push({ mesh:r.mesh, fn:() => fightRogueRobot(r) }); });
+  const targets = []; // {x, z, fn}
+  robots.forEach(r => { if (r.alive) targets.push({ x:r.x, z:r.z, fn:() => fightRobot(r) }); });
+  rogueRobots.forEach(r => { if (r.alive) targets.push({ x:r.x, z:r.z, fn:() => fightRogueRobot(r) }); });
   killers.forEach(k => {
-    if (!k.alive || !k.revealed || !k.mesh) return;
+    if (!k.alive || !k.revealed) return;
     const fn = k.robber ? () => fightRobber(k) : k.demon ? () => fightDemon(k) : k.satanBoss ? () => fightSatanBoss(k) : k.killerSupreme ? () => fightKillerSupreme(k) : () => fightKiller(k);
-    targets.push({ mesh:k.mesh, fn });
+    targets.push({ x:k.x, z:k.z, fn });
   });
-  const meshToFn = new Map(targets.map(t => [t.mesh, t.fn]));
-  const raycaster = new THREE.Raycaster();
+  const now = performance.now(); // townspeople only count once they're attacking you
+  npcs.forEach(n => { if (n.angryUntil > now && !n.isDown && n.group) targets.push({ x:n.group.position.x, z:n.group.position.z, fn:() => attackNPC(n) }); });
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
-  const origin = new THREE.Vector3(); camera.getWorldPosition(origin);
-  raycaster.set(origin, dir);
-  raycaster.far = GUN_RANGE;
-  const hits = raycaster.intersectObjects(targets.map(t => t.mesh), true); // recursive — a mob's mesh is a Group of parts, not one solid object
-  if (hits.length) {
-    // Walk up from whatever specific child part the raycast actually hit (a leg, a barrel...) to
-    // the registered root mesh, since meshToFn only ever keys off the top-level group. The fight
-    // function itself already fires its own real tracer + gunshot sound when a gun is equipped
-    // (swingAndHit() -> fireWarShot(), game-economy.js — every combat function already routes
-    // through it) — no second tracer needed here for a landed shot.
-    let obj = hits[0].object;
-    while (obj && !meshToFn.has(obj)) obj = obj.parent;
-    if (obj) meshToFn.get(obj)();
+  const flat = Math.hypot(dir.x, dir.z) || 1, ax = dir.x / flat, az = dir.z / flat;
+  const px = playerGroup.position.x, pz = playerGroup.position.z;
+  let best = null, bestAlong = GUN_RANGE;
+  targets.forEach(t => {
+    const dx = t.x - px, dz = t.z - pz, along = dx * ax + dz * az, off = Math.abs(dx * az - dz * ax);
+    if (along > 0 && along < bestAlong && off < GUN_AIM_WIDTH) { best = t; bestAlong = along; }
+  });
+  playerGroup.rotation.y = Math.atan2(ax, az); // turn to face the shot
+  if (best) {
+    best.fn(); // the fight function draws the bullet, plays the shot and does the damage
   } else {
-    // A miss never reaches any fight function, so it would otherwise show NOTHING at all — this
-    // is the one case that actually needs its own tracer, out to the shot's max range.
-    spawnGunTracer(origin, origin.clone().addScaledVector(dir, GUN_RANGE));
+    triggerSwing(); sfx.laser();
+    const y = playerGroup.position.y + 1.6;
+    spawnGunTracer(new THREE.Vector3(px + ax, y, pz + az), new THREE.Vector3(px + ax * GUN_RANGE, y, pz + az * GUN_RANGE));
   }
   return true;
 }

@@ -1046,7 +1046,10 @@ function isPlayerInMenu() {
   // a PARENT container's display:none rather than their own, which getComputedStyle can't see but
   // real rendered layout always reflects correctly, confirmed live: the naive computedStyle check
   // falsely flagged several never-opened panels as "open" from the very first login screen.
-  return Array.from(document.querySelectorAll('[id$="Modal"],[id$="Overlay"],[id$="Panel"]')).some(el => el.getClientRects().length > 0);
+  // chatPanel is the always-on chat log, not a menu: counting it meant NO hit ever landed. It only
+  // counts while you're actually typing in it.
+  return Array.from(document.querySelectorAll('[id$="Modal"],[id$="Overlay"],[id$="Panel"]')).some(el =>
+    el.id === 'chatPanel' ? document.getElementById('chatInputBar').getClientRects().length > 0 : el.getClientRects().length > 0);
 }
 function damagePlayer(amount, sourceLabel) {
   if(playerHealth <= 0) return;

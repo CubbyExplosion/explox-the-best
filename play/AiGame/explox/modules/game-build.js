@@ -330,6 +330,7 @@
   const _fight = window.tryFightKey;
   if (typeof _fight === "function") window.tryFightKey = function () {
     try { if (playerSeated || inCar || chargingPunch) return; } catch (e) { }
+    if (isGunEquipped() && !inArenaBattle && !inMovieFight && !wallAhead()) { tryFireGun(); return; }   // a gun shoots where you aim
     if (tryCombatSwing()) return;
     const w = wallAhead();
     if (w) { triggerSwing(); try { sfx.hit(); } catch (e) { } hitWall(w, getWeaponDamage()); return; }
@@ -399,7 +400,6 @@
     T.push({ id: "weapons", name: "Weapons", rows: () => safe(() => WEAPONS.map((w, i) => ({ w, i })).filter(o => noReal(o.w) && o.w.cost > 0).map(o => ({ name: o.w.name, price: o.w.cost, buy: () => buyWeapon(o.i), owned: ownedWeapons.includes(o.w.id) }))) });
     T.push({ id: "armor", name: "Armor", rows: () => safe(() => ARMOR.map((a, i) => ({ a, i })).filter(o => noReal(o.a) && o.a.cost > 0).map(o => ({ name: o.a.name, price: o.a.cost, buy: () => buyArmor(o.i), owned: ownedArmor.includes(o.a.id) }))) });
     T.push({ id: "outfits", name: "Outfits", rows: () => safe(() => OUTFITS.map((o, i) => ({ name: o.name, price: o.cost, buy: () => buyOutfit(i) }))) });
-    T.push({ id: "cars", name: "Cars", rows: () => safe(() => CAR_CATALOG.map((c, i) => ({ c, i })).filter(o => noReal(o.c) && o.c.price > 0).map(o => ({ name: o.c.name, price: o.c.price, extra: o.c.priceElite ? " + " + o.c.priceElite.toLocaleString() + " Elite" : "", buy: () => buyCarItem(o.i), owned: ownedCars.includes(o.c.id) }))) });
     T.push({ id: "food", name: "Food", rows: () => safe(() => RESTAURANT_MENU.map((f, i) => ({ name: f.name, price: f.price, buy: () => buyRestaurantFood(i) }))) });
     T.push({ id: "computers", name: "Computers", rows: () => safe(() => COMPUTER_CATALOG.map((c, i) => ({ name: c.name, price: c.price, buy: () => buyComputer(i), owned: ownedComputers.includes(c.id) }))) });
     T.push({ id: "furniture", name: "Store furniture", rows: () => safe(() => FURNITURE_CATALOG.map((c, i) => ({ name: c.name, price: c.price, buy: () => buyFurniture(i), owned: ownedFurniture.includes(c.id) }))) });

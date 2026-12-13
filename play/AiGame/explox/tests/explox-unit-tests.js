@@ -101,7 +101,7 @@ window.runExploxTests = async function () {
     ok("10 x 10 land costs 10,000", H.landPrice(10) === 10000 && H.landPrice(20) > 10000);
     ok("Everything Stand is next to your house", Math.hypot(I.STAND.x - HOUSE_DOOR.x, I.STAND.z - HOUSE_DOOR.z) < 20 && CITY_ZONES.some(z => /Everything Stand/.test(z.label)));
     const tabs = I.standTabs(), tabIds = tabs.map(t => t.id);
-    ok("stand sells everything (land, weapons, armor, cars, food, shop items...)", ["land", "weapons", "armor", "outfits", "cars", "food", "shops"].every(t => tabIds.includes(t)) && tabs.every(t => t.rows().length > 0), tabs.map(t => t.id + ":" + t.rows().length).join());
+    ok("stand sells everything except vehicles (they are crafted)", ["land", "weapons", "armor", "outfits", "food", "shops"].every(t => tabIds.includes(t)) && !tabIds.includes("cars") && tabs.every(t => t.rows().length > 0), tabs.map(t => t.id + ":" + t.rows().length).join());
     const sip0 = sipDollars; sipDollars = 5000;
     ok("cannot buy land without enough S.I.P.", I.buyLand(10) === false && !EXBUILD.land);
     sipDollars = 30000;

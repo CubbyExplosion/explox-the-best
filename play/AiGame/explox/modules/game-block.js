@@ -101,20 +101,85 @@
   }
 
   // ---------- the shield you see ----------
+  // It pops open, its rings spin, it pulses, it kicks back and ripples when something hits it, shatters
+  // if your guard breaks, and your arms come up to hold it.
+  let raise = 0, kick = 0, wasBroken = false, fx = [];
+  const glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
   function buildShield() {
     if (shield || typeof scene === "undefined" || typeof THREE === "undefined") return;
     shield = new THREE.Group();
-    const face = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32),
-      new THREE.MeshBasicMaterial({ color: 0x4da3ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
-    const rim = new THREE.Mesh(new THREE.RingGeometry(0.78, 0.9, 32),
-      new THREE.MeshBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
-    shield.add(face); shield.add(rim);
-    shield.userData.face = face;
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.85, 6), glow(0x1673ff, 0.4));
+    const rim = new THREE.Mesh(new THREE.RingGeometry(0.8, 0.9, 6), glow(0x0a4fd6, 0.95));
+    const arcs = new THREE.Group(), inner = new THREE.Group();
+    for (let n = 0; n < 4; n++) arcs.add(new THREE.Mesh(new THREE.RingGeometry(0.98, 1.08, 12, 1, n * Math.PI / 2, 0.9), glow(0x00b7ff, 0.95)));
+    for (let n = 0; n < 3; n++) inner.add(new THREE.Mesh(new THREE.RingGeometry(0.4, 0.48, 12, 1, n * Math.PI * 2 / 3, 1.3), glow(0x0a63ff, 0.85)));
+    shield.add(face, rim, arcs, inner);
+    shield.userData = { face, rim, arcs, inner };
     shield.visible = false;
     scene.add(shield);
   }
+  function ripple(color) {
+    if (!shield) return;
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.85, 6), glow(color, 0.95));
+    m.position.copy(shield.position); m.rotation.copy(shield.rotation); scene.add(m);
+    fx.push({ m, life: 0.35, max: 0.35, grow: 4 });
+  }
+  function sparks(color, count, size) {
+    if (!shield) return;
+    for (let n = 0; n < count; n++) {
+      const m = new THREE.Mesh(new THREE.TetrahedronGeometry(size), glow(color, 1));
+      m.position.copy(shield.position);
+      fx.push({ m, life: 0.55, max: 0.55, v: new THREE.Vector3((Math.random() - 0.5) * 7, Math.random() * 5 - 1, (Math.random() - 0.5) * 7) });
+      scene.add(m);
+    }
+  }
   let flashUntil = 0, flashPerfect = false;
-  function flashShield(perfect) { flashUntil = now() + 0.18; flashPerfect = perfect; }
+  function flashShield(perfect) {
+    flashUntil = now() + 0.18; flashPerfect = perfect; kick = 1;
+    ripple(perfect ? 0xffb300 : 0x00b7ff); sparks(perfect ? 0xffb300 : 0x1673ff, perfect ? 16 : 8, 0.09);
+  }
+  function tickFx(dt) {
+    for (let n = fx.length - 1; n >= 0; n--) {
+      const o = fx[n]; o.life -= dt;
+      const left = Math.max(0, o.life / o.max);
+      o.m.material.opacity = left;
+      if (o.grow) o.m.scale.setScalar(1 + (1 - left) * o.grow * 0.4);
+      else { o.v.y -= 14 * dt; o.m.position.addScaledVector(o.v, dt); o.m.rotation.x += dt * 12; o.m.rotation.y += dt * 9; }
+      if (o.life <= 0) { scene.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); fx.splice(n, 1); }
+    }
+  }
+  function animateShield(on, t, dt) {
+    if (!shield) return;
+    const before = raise;
+    raise = on ? Math.min(1, raise + dt / 0.18) : Math.max(0, raise - dt / 0.12);
+    kick = Math.max(0, kick - dt * 6);
+    if (on && before === 0) ripple(0x1673ff);                                   // whoosh as it opens
+    shield.visible = raise > 0;
+    if (typeof playerGroup !== "undefined" && playerGroup && raise > 0) {
+      const y = typeof yaw === "number" ? yaw : 0, p = playerGroup.position, u = shield.userData;
+      const dist = 0.9 - kick * 0.35, shake = Math.sin(t * 90) * kick * 0.08;    // a hit shoves it back and shakes it
+      shield.position.set(p.x + Math.sin(y) * dist + shake, p.y + 1.5 + shake, p.z + Math.cos(y) * dist);
+      shield.rotation.set(0, y, 0);
+      const c = raise - 1, pop = 1 + 2.7 * c * c * c + 1.7 * c * c;              // overshoots a little, then settles
+      shield.scale.setScalar(Math.max(0.01, pop) * (1 + Math.sin(t * 6) * 0.035));
+      u.arcs.rotation.z = t * 2.2; u.inner.rotation.z = -t * 3.5;
+      const f = u.face.material;
+      if (t < flashUntil) { f.color.setHex(flashPerfect ? 0xffe066 : 0xffffff); f.opacity = 0.7; }
+      else { f.color.setHex(st.guard < 30 ? 0xffb020 : 0x1673ff); f.opacity = 0.36 + Math.sin(t * 6) * 0.09; }
+    }
+    poseArms(before);
+  }
+  // runs after the walk/punch poses each frame, so the guard stance wins while the shield is up
+  function poseArms(before) {
+    if (typeof player === "undefined" || !player) return;
+    const l = player.leftShoulderBone, r = player.rightShoulderBone;
+    if (!l || !r) return;
+    if (raise > 0) {
+      const mix = (a, b) => a + (b - a) * raise, jolt = kick * 0.35;
+      l.rotation.x = mix(l.rotation.x, -1.45 + jolt); r.rotation.x = mix(r.rotation.x, -1.45 + jolt);
+      l.rotation.z = 0.55 * raise; r.rotation.z = -0.55 * raise;                  // forearms cross in front
+    } else if (before > 0) { l.rotation.z = 0; r.rotation.z = 0; l.rotation.x = 0; r.rotation.x = 0; }
+  }
 
   function buildHud() {
     if (hud) return;
@@ -137,17 +202,10 @@
     buildShield(); buildHud(); addPhoneButton();
     const on = blocking(), t = now();
     if (!on && t >= st.brokenUntil) st.guard = Math.min(GUARD_MAX, st.guard + GUARD_REGEN * dt);
-    if (shield) {
-      shield.visible = on;
-      if (on && typeof playerGroup !== "undefined" && playerGroup) {
-        const y = typeof yaw === "number" ? yaw : 0, p = playerGroup.position;
-        shield.position.set(p.x + Math.sin(y) * 0.9, p.y + 1.5, p.z + Math.cos(y) * 0.9);
-        shield.rotation.set(0, y, 0);
-        const f = shield.userData.face.material;
-        if (t < flashUntil) { f.color.setHex(flashPerfect ? 0xffe066 : 0xffffff); f.opacity = 0.7; }
-        else { f.color.setHex(0x4da3ff); f.opacity = 0.35; }
-      }
-    }
+    animateShield(on, t, dt); tickFx(dt);
+    const isBroken = t < st.brokenUntil;
+    if (isBroken && !wasBroken) sparks(0xff5a6e, 26, 0.16);                       // the shield shatters
+    wasBroken = isBroken;
     if (hud) {
       const broken = t < st.brokenUntil;
       const show = on || broken || st.guard < GUARD_MAX - 0.5;

@@ -15,7 +15,7 @@
   window.spawnKillerSupreme = noop;
   window.triggerSpyAmbush = noop;
   function isPlainKiller(k) {
-    return k && k.alive && !k.guardKiller && !k.hitTargetName && !k.hitTargetType && !k.robber && !k.demon && !k.satanBoss && !k.campKiller && !k.evilSnowman;
+    return k && k.alive && !k.guardKiller && !k.hitTargetName && !k.hitTargetType && !k.robber && !k.demon && !k.satanBoss && !k.campKiller && !k.evilSnowman && !k.creature;
   }
   function clearKillers() {
     try {

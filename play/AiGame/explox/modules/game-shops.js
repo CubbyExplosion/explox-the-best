@@ -1745,7 +1745,7 @@ const GUIDE_PAGES = [
     'Owning land or a car brings real recurring bills — pay them under 🧩 Add-Ons in the ☰ Menu (or press G) before they go late.',
   ]},
   { emoji:'🚗', title:'Get Around', tips:[
-    'Buy a car at the Car Dealership and drive it around the city.',
+    'Craft a car at the Car Shop and drive it around the city.',
     'Ride the S.I.T.S. Transit lines to fast-travel anywhere instantly.',
     'Fly from the Airport to 8 real countries — or even the Space Station!',
   ]},
