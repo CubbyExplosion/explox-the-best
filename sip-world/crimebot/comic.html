@@ -135,5 +135,41 @@ document.addEventListener("visibilitychange", function () { if (!document.hidden
 findNew();
 setInterval(function () { if (!document.hidden) { refreshVisible(); findNew(); } }, REFRESH_MS);
 </script>
+<!-- bookmark -->
+<style>
+  #bar button { font:700 13px "Segoe UI",system-ui,sans-serif; padding:7px 10px; border-radius:10px; border:2px solid #3a4390; background:#1b2145; color:#f4f6ff; cursor:pointer; white-space:nowrap; }
+  #bar button:disabled { opacity:.45; cursor:default; }
+  #bar #bmSave { border-color:#ffd34e; color:#ffd34e; }
+  section.marked { position:relative; }
+  section.marked::after { content:"BOOKMARK"; position:absolute; top:0; right:18px; background:#c4122f; color:#fff; font:800 12px "Segoe UI",system-ui,sans-serif; letter-spacing:1px; padding:10px 8px 16px; clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%); }
+  @media (max-width:640px) { #bar { flex-wrap:wrap; } #bar label, #total { display:none; } }
+</style>
+<script>
+(function () {
+  var KEY = "bookmark:crimebot1";
+  var bar = document.getElementById("bar");
+  function button(id, label) { var b = document.createElement("button"); b.id = id; b.type = "button"; b.textContent = label; bar.appendChild(b); return b; }
+  var save = button("bmSave", "Bookmark"), go = button("bmGo", "Go to bookmark");
+  function read() { try { var v = localStorage.getItem(KEY); return v === null ? null : Number(v); } catch (e) { return null; } }
+  function paint() {
+    var n = read();
+    pages.forEach(function (p, i) { p.sec.classList.toggle("marked", i === n); });
+    go.disabled = n === null;
+    go.textContent = n === null ? "No bookmark" : "Go to " + (n === 0 ? "cover" : "page " + n);
+    save.textContent = n !== null && n === current() ? "Remove bookmark" : "Bookmark";
+  }
+  save.addEventListener("click", function () {
+    var here = current();
+    try { if (read() === here) localStorage.removeItem(KEY); else localStorage.setItem(KEY, String(here)); }
+    catch (e) { alert("This browser will not let the book save a bookmark."); }
+    paint();
+  });
+  go.addEventListener("click", function () { var n = read(); if (n !== null) { jump(n, false); setTimeout(paint, 100); } });
+  var waiting = false;
+  window.addEventListener("scroll", function () { if (waiting) return; waiting = true; setTimeout(function () { waiting = false; paint(); }, 150); });
+  paint();
+})();
+</script>
+<!-- /bookmark -->
 </body>
 </html>
