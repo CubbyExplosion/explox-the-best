@@ -30,6 +30,8 @@ h2 { margin: 0 0 8px; font-size: 15px; color: var(--acc); letter-spacing: 1px; }
 .props { display: grid; grid-template-columns: 90px 1fr; gap: 6px; align-items: center; margin-top: 8px; } .props label { color: var(--muted); font-size: 13px; }
 .note { color: var(--muted); font-size: 13px; } #count { color: var(--good); font-weight: 800; }
 </style>
+<style id="touch-friendly">/* bigger targets for fingers on phones and tablets */
+@media (pointer:coarse){button,select,summary,input[type=text],input[type=number],input[type=search],input[type=password],input[type=range]{min-height:40px}button,select,summary{touch-action:manipulation}input[type=checkbox],input[type=radio]{width:22px;height:22px}}</style>
 </head>
 <body>
 <header>

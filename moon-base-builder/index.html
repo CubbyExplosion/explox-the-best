@@ -25,6 +25,8 @@ h2 { margin: 0 0 8px; font-size: 15px; color: var(--acc); letter-spacing: 1px; }
 #ctl { display: none; gap: 8px; justify-content: center; margin-top: 8px; } #ctl button { padding: 14px 22px; font-size: 18px; touch-action: none; }
 #banner { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); background: #04060fdd; border: 2px solid var(--gold); color: var(--gold); padding: 10px 22px; border-radius: 12px; font-weight: 800; display: none; z-index: 9; max-width: 90vw; text-align: center; }
 </style>
+<style id="touch-friendly">/* bigger targets for fingers on phones and tablets */
+@media (pointer:coarse){button,select,summary,input[type=text],input[type=number],input[type=search],input[type=password],input[type=range]{min-height:40px}button,select,summary{touch-action:manipulation}input[type=checkbox],input[type=radio]{width:22px;height:22px}}</style>
 </head>
 <body>
 <div id="top"></div>

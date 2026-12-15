@@ -35,7 +35,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0e1a;color:var(--te
 #boot img{width:110px;animation:pulse 1.4s infinite}#boot .bn{font-size:26px;font-weight:800;letter-spacing:3px}
 #bootbar{width:200px;height:8px;background:#222a4a;border-radius:6px;overflow:hidden}#bootfill{height:100%;width:0;background:var(--accent);transition:width .1s}
 @keyframes pulse{50%{opacity:.5}}
-</style></head><body>
+</style><style id="touch-friendly">/* bigger targets for fingers on phones and tablets */
+@media (pointer:coarse){button,select,summary,input[type=text],input[type=number],input[type=search],input[type=password],input[type=range]{min-height:40px}button,select,summary{touch-action:manipulation}input[type=checkbox],input[type=radio]{width:22px;height:22px}}</style>
+</head><body>
 <div id="desk">
  <div id="wall"><img id="wlogo" alt=""><b>S.I.P. OS</b></div>
  <div id="icons"></div>

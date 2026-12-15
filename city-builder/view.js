@@ -255,6 +255,13 @@
     cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, px: panX, py: panY }; moved = 0; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener("pointermove", e => { const r = cv.getBoundingClientRect(); if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; moved = Math.max(moved, Math.abs(dx) + Math.abs(dy)); if (moved > 5) { panX = drag.px + dx; panY = drag.py + dy; } } else { const s = pickAt(e.clientX - r.left, e.clientY - r.top); if (s !== hov) { hov = s; A.onHover(s); } } });
     cv.addEventListener("pointerup", e => { const r = cv.getBoundingClientRect(); if (drag && moved <= 5) { A.onPick(pickAt(e.clientX - r.left, e.clientY - r.top)); } drag = null; });
+    // two fingers: pinch to zoom
+    const fingers = new Map(); let pinch = 0;
+    const span = () => { const p = [...fingers.values()]; return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); };
+    cv.addEventListener("pointerdown", e => { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2) { pinch = span(); drag = null; } });
+    cv.addEventListener("pointermove", e => { if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2 && pinch > 0) { drag = null; const d = span(), p = [...fingers.values()]; zoomBy(d / pinch, { clientX: (p[0].x + p[1].x) / 2, clientY: (p[0].y + p[1].y) / 2 }); pinch = d; } });
+    const lift = e => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = 0; };
+    cv.addEventListener("pointerup", lift); cv.addEventListener("pointercancel", lift);
     cv.addEventListener("wheel", e => { e.preventDefault(); const f = e.deltaY < 0 ? 1.12 : 1 / 1.12; zoomBy(f, e); }, { passive: false });
     document.addEventListener("keydown", e => { if (e.target && e.target.tagName === "INPUT") return; if (e.key === "q" || e.key === "Q") rotate(-1); if (e.key === "e" || e.key === "E") rotate(1); if (e.key === "+" || e.key === "=") zoomBy(1.2); if (e.key === "-") zoomBy(1 / 1.2); });
     const bind = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; }; bind("vL", () => rotate(-1)); bind("vR", () => rotate(1)); bind("vZi", () => zoomBy(1.25)); bind("vZo", () => zoomBy(1 / 1.25)); bind("vF", () => { mode = mode === "all" ? "own" : "all"; const b = document.getElementById("vF"); if (b) b.textContent = mode === "all" ? "Fit my land" : "Fit all"; needFit = true; });

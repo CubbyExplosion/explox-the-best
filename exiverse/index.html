@@ -46,6 +46,8 @@ a{color:var(--b)}
 .pk{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
 @media(max-width:520px){h1{font-size:26px}}
 </style>
+<style id="touch-friendly">/* bigger targets for fingers on phones and tablets */
+@media (pointer:coarse){button,select,summary,input[type=text],input[type=number],input[type=search],input[type=password],input[type=range]{min-height:40px}button,select,summary{touch-action:manipulation}input[type=checkbox],input[type=radio]{width:22px;height:22px}}</style>
 </head>
 <body>
 <header>

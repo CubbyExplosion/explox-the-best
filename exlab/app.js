@@ -53,11 +53,28 @@
   $("delsp").onclick = () => { if (P.sprites.length < 2) return toast("You need at least one sprite."); P.sprites.splice(sel, 1); sel = 0; selRow = -1; drawAll(); persist(); };
   function drawAll() { drawSprites(); drawScript(); }
 
+  // ---- touch screens: buttons for the keys this game uses
+  const TOUCH = (window.matchMedia && matchMedia("(pointer: coarse)").matches) || /[?&]touch=1/.test(location.search);
+  const keysIn = proj => [...new Set([...JSON.stringify(proj).matchAll(/\["key","([^"]+)"\]/g)].map(m => m[1]))];
+  const PADNAME = { "up arrow": "\u25B2", "down arrow": "\u25BC", "left arrow": "\u25C0", "right arrow": "\u25B6" };
+  function removePad() { const o = $("keypad"); if (o) o.remove(); }
+  function buildPad(proj) {
+    removePad(); if (!TOUCH) return; const list = keysIn(proj); if (!list.length) return;
+    const bar = document.createElement("div"); bar.id = "keypad"; bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0;touch-action:none;user-select:none";
+    list.forEach(k => {
+      const b = document.createElement("button"); b.type = "button"; b.dataset.k = k; b.textContent = PADNAME[k] || (k.length === 1 ? k.toUpperCase() : k); b.style.cssText = "min-width:56px;min-height:56px;font-size:18px;touch-action:none";
+      b.addEventListener("pointerdown", e => { e.preventDefault(); if (game) game.key(k, true); });
+      const up = () => { if (game) game.key(k, false); }; b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("pointerleave", up);
+      bar.appendChild(b);
+    });
+    $("stage").insertAdjacentElement("afterend", bar);
+  }
+
   // ---- play
-  function stop() { cancelAnimationFrame(raf); game = null; $("play").textContent = "▶ Play"; preview(); }
+  function stop() { cancelAnimationFrame(raf); game = null; $("play").textContent = "▶ Play"; removePad(); preview(); }
   function preview() { if (game) return; const g = new E.Game($("stage"), JSON.parse(JSON.stringify(P)), {}); g.runners = []; g.draw(); }
   function play() {
-    stop(); const clone = JSON.parse(JSON.stringify(P)); game = new E.Game($("stage"), clone, {}); $("play").textContent = "▶ Restart"; $("stage").focus();
+    stop(); const clone = JSON.parse(JSON.stringify(P)); game = new E.Game($("stage"), clone, {}); $("play").textContent = "▶ Restart"; $("stage").focus(); buildPad(clone);
     let last = 0, acc = 0; const loop = ts => { if (!game) return; acc += Math.min(100, ts - last); last = ts; while (acc >= 16.67) { game.step(); acc -= 16.67; } game.draw(); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(ts => { last = ts; loop(ts); });
   }
   $("play").onclick = play; $("stopb").onclick = stop;
@@ -67,6 +84,7 @@
   addEventListener("keyup", e => { if (!game) return; const k = kname(e); if (k) game.key(k, false); });
   const stagePos = e => { const r = $("stage").getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 480 - 240, y: 180 - (e.clientY - r.top) / r.height * 360 }; };
   $("stage").addEventListener("pointermove", e => { if (game) game.mouse = stagePos(e); });
+  $("stage").style.touchAction = "none";
   $("stage").addEventListener("pointerdown", e => { if (game) { const p = stagePos(e); game.mouse = p; game.click(p.x, p.y); } });
 
   // ---- save / load / examples (all inside this browser)
@@ -142,7 +160,7 @@
   // allow tests/tools to read the project
   E.redraw = () => { if (!game) { preview(); drawSprites(); } };
   window.EXAPI = { get P() { return P; }, cur, drawAll, drawSprites, drawScript, persist, play, toast, esc, get selRow() { return selRow; }, set selRow(v) { selRow = v; } };
-  window.EXLAB = { get project() { return P; }, play, stop, B, E, get game() { return game; } };
+  window.EXLAB = { keysIn, get project() { return P; }, play, stop, B, E, get game() { return game; } };
 
   // ---- start
   $("search").oninput = () => { query = $("search").value; shown = PAGE; drawPalette(); };

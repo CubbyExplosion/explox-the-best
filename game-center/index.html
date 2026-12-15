@@ -31,6 +31,8 @@ canvas#cv { width: 100%; aspect-ratio: 16/10; background: #05070f; border: 3px s
 #help { color: var(--muted); font-size: 13px; margin-top: 8px; }
 #brk { position: fixed; inset: 0; background: rgba(5, 8, 20, .9); display: none; align-items: center; justify-content: center; z-index: 10; } #brk div { background: var(--panel); border: 3px solid var(--acc); border-radius: 18px; padding: 24px; max-width: 420px; text-align: center; } #brk h2 { margin: 0 0 8px; color: var(--acc); } #brk p { color: var(--muted); }
 </style>
+<style id="touch-friendly">/* bigger targets for fingers on phones and tablets */
+@media (pointer:coarse){button,select,summary,input[type=text],input[type=number],input[type=search],input[type=password],input[type=range]{min-height:40px}button,select,summary{touch-action:manipulation}input[type=checkbox],input[type=radio]{width:22px;height:22px}}</style>
 </head>
 <body>
 <header><h1>GAME CENTER</h1><span class="sp"></span><span class="pill">Played today: <b id="today">0 min</b></span><span class="pill">SIP: <b id="sip">0</b></span><span class="pill">Stars: <b id="stars">0</b></span><button id="mute">Sound: on</button></header>
