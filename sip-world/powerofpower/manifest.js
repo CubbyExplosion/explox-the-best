@@ -1,1 +1,1 @@
-var COMIC_PAGES = 10;
+var COMIC_PAGES = 207;
