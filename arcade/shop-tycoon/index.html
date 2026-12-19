@@ -726,7 +726,7 @@ function robbery(offline){
  else if(Math.random()<gd){msg='💂 Your guard caught '+who.toLowerCase()+' at the door!';S.rob.stop++}
  else if(S.money<50){msg=who+' came in but there was nothing to steal!'}
  else{var loot=S.money*(0.01+Math.random()*0.04),back=loot*cv;S.money=cb(S.money-loot+back);S.rob.hit++;S.rob.lost+=loot-back;
-  msg=who+' stole '+fmt(loot)+' SIP!'+(back>0?' 📹 The cameras got '+fmt(back)+' SIP back.':' Buy a Security Guard, Cameras or an Alarm!')}
+  msg=who+' stole '+fmt(loot)+' SIP!'+(back>0?' 📹 The cameras got '+fmt(back)+' SIP back.':lv('alarm')>0?' Your alarm missed them this time. At level 20 no robber comes at all.':' Buy a Security Guard, Cameras or an Alarm!')}
  if(!offline)rivalAlert(msg,true)}
 function newDay(){dayChange(false)}
 
@@ -901,7 +901,7 @@ function rivalsTick(dt,offline){
   if(rk>S.rank&&!offline&&R.rivCool<=0){var top=null,bs=-1;for(var i=0;i<6;i++)if(S.riv[i]>S.sold&&S.riv[i]>bs){bs=S.riv[i];top=i}
    for(var i=0;i<6;i++)if(S.riv[i]>S.sold&&S.riv[i]<=S.sold*1.5+1){top=i}
    rivalAlert('💥 '+RIVALS[top].e+' '+RIVALS[top].n+' just passed you! You are now #'+rk+'.',true);R.rivCool=40}
-  else if(rk<S.rank&&!offline){rivalAlert(rk===1?'🏆 You took back #1!':'📈 You passed a rival! You are now #'+rk+'.',false)}
+  else if(rk<S.rank&&rk>1&&!offline){rivalAlert('📈 You passed a rival! You are now #'+rk+'.',false)}
   S.rank=rk}}
 function rivDayEnd(){for(var i=0;i<6;i++){if(R.rivDay[i]>S.rivBest[i]){var was=S.rivBest[i];S.rivBest[i]=R.rivDay[i];
   if(!R.off&&S.rec.dayItems>0&&R.rivDay[i]>S.rec.dayItems&&was<=S.rec.dayItems&&R.rivCool<=0){rivalAlert('📣 '+RIVALS[i].e+' '+RIVALS[i].n+' beat your best-day record! ('+fmt(R.rivDay[i])+' items in one day)',true);R.rivCool=40}}
