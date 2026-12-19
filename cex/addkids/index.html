@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AddKids - a channel on CEX</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#12101f;color:#eee;font:16px "Segoe UI",system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:12px}
+a{color:#c9b5ff}
+.banner{width:100%;border-radius:16px;display:block}
+.head{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0}
+.head img{width:84px;height:84px;border-radius:50%}
+.head div{flex:1;min-width:180px}
+h1{margin:0;font-size:26px}
+.mut{color:#a9a5c4;font-size:14px}
+button{border:0;border-radius:12px;padding:12px 18px;min-height:44px;font:700 15px "Segoe UI",system-ui,sans-serif;cursor:pointer;background:#2b2746;color:#fff}
+button.main{background:linear-gradient(90deg,#8e5bff,#ff4fa3)}
+#player{display:none;margin-bottom:14px}
+#player video{width:100%;border-radius:12px;background:#000;max-height:75vh}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.v{background:none;padding:0;text-align:left;font-weight:600}
+.v span.pic{display:block;position:relative}
+.v img{width:100%;aspect-ratio:16/9;border-radius:12px;display:block}
+.v i{position:absolute;right:6px;bottom:6px;background:#000c;border-radius:6px;padding:1px 6px;font:600 12px "Segoe UI",sans-serif}
+.v b{display:block;margin-top:6px}
+.v.on img{outline:3px solid #ff4fa3}
+</style>
+</head>
+<body>
+<main>
+<p><a href="../">Back to CEX</a></p>
+<img class="banner" src="banner.jpg" alt="AddKids. Maths you can count and see">
+<div class="head">
+  <img src="logo.png" alt="">
+  <div><h1>AddKids</h1><div class="mut">3 videos. Maths you can count and see.</div></div>
+  <button id="sub">Subscribe</button>
+  <button id="all" class="main">Play all</button>
+</div>
+<div id="player"><video id="vid" controls playsinline></video><h2 id="now"></h2></div>
+<div id="grid"></div>
+</main>
+<script>
+var LIST=[["03-times", "Times: Groups of Things", "5:57"], ["02-take-away", "Take Away: How Many Are Left", "5:59"], ["01-adding", "Adding: Putting Things Together", "6:25"]];
+var vid=document.getElementById('vid'),grid=document.getElementById('grid'),sub=document.getElementById('sub'),cur=0,playAll=false;
+grid.innerHTML=LIST.map(function(v,i){return '<button class="v" data-i="'+i+'"><span class="pic"><img src="'+v[0]+'.jpg" alt="" loading="lazy"><i>'+v[2]+'</i></span><b>'+v[1]+'</b></button>'}).join('');
+function play(i){cur=i;var v=LIST[i];document.getElementById('player').style.display='block';vid.poster=v[0]+'.jpg';vid.src=v[0]+'.mp4';document.getElementById('now').textContent=v[1];
+ var p=vid.play();if(p&&p.catch)p.catch(function(){});grid.querySelectorAll('.v').forEach(function(b){b.classList.toggle('on',+b.dataset.i===i)});window.scrollTo({top:document.getElementById('player').offsetTop-8,behavior:'smooth'})}
+grid.onclick=function(e){var b=e.target.closest('.v');if(b){playAll=false;play(+b.dataset.i)}};
+document.getElementById('all').onclick=function(){playAll=true;play(0)};
+vid.onended=function(){if(playAll&&cur<LIST.length-1)play(cur+1)};
+/* subscribing is only remembered on this device */
+function mark(){var on=localStorage.getItem('addkids_sub')==='1';sub.textContent=on?'Subscribed':'Subscribe';sub.className=on?'':'main'}
+sub.onclick=function(){localStorage.setItem('addkids_sub',localStorage.getItem('addkids_sub')==='1'?'0':'1');mark()};mark();
+</script>
+</body>
+</html>
