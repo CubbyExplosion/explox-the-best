@@ -58,13 +58,13 @@ const freeLeft = () => hc() ? nukesLeft() : (BT.on && BT.mode === 'battle' && !B
 function ready() { return freeLeft() + owned() > 0; }
 function takeNuke() { if (en() && nukesLeft() > 0) BT.en.nukes = nukesLeft() - 1; else if (hc() && nukesLeft() > 0) BT.hc.nukes = nukesLeft() - 1; else if (!hc() && freeLeft() > 0) BT.nukeUsed = true; else if (owned() > 0) { window.RDUI.stashAdd('gren:nuke_1', -1); try { saveUserData(); } catch (e) { } } }
 setInterval(() => {
-  nadeTick(); const okMode = BT.on && (BT.mode === 'battle' || BT.mode === 'endless' || hc()); if (!okMode || !R.on) { if (hud) hud.style.display = 'none'; return; } ensureHud(); const f = freeLeft(), o = owned(); hud.style.display = (BT.mode === 'battle' && BT.nukeUsed && !o) || (hc() && !f && !o) ? 'none' : 'block';
+  nadeTick(); if (en() && R.on && !BT.en.killNuke && BT.stats && BT.stats.kills >= NEED) { BT.en.killNuke = true; BT.en.nukes = (BT.en.nukes || 0) + 1; window.rdToast(`☢️ ${NEED} kills — you earned a nuke! Aim and press N`, 4500); } const okMode = BT.on && (BT.mode === 'battle' || BT.mode === 'endless' || hc()); if (!okMode || !R.on) { if (hud) hud.style.display = 'none'; return; } ensureHud(); const f = freeLeft(), o = owned(); hud.style.display = (BT.mode === 'battle' && BT.nukeUsed && !o) || (hc() && !f && !o) ? 'none' : 'block';
   hud.textContent = ready() ? '☢️ Nukes: ' + (f + o) + (o ? ' (' + o + ' bought)' : '') + ' — aim at the ground 65 m+ away and press N' : '☢️ Nuke: ' + (BT.stats ? BT.stats.kills : 0) + '/' + NEED + ' kills (or buy one in the Armory)';
   hud.style.color = ready() ? '#ff7a4a' : '#ffe08a';
 }, 120);
 document.addEventListener('keydown', e => {
   if (e.code !== 'KeyN' || e.repeat || !BT.on || !(BT.mode === 'battle' || BT.mode === 'endless' || hc()) || !R.on || R.dead) return; ensureHud();
-  if (BT.nukePending) return; if (!ready()) { window.rdToast(`☢️ No nuke: earn one with ${NEED} kills (you have ${BT.stats.kills}) or buy one in the Armory & Shop for ⚙️500`, 3000); return; }
+  if (BT.nukePending) return; if (!ready()) { window.rdToast(`☢️ No nuke: ` + (en() ? `you get one at ${NEED} kills and one every 5 waves` : hc() ? `you have used your Hardcore nukes` : `earn one with ${NEED} kills (you have ${BT.stats.kills})`) + `, or buy one in the Armory & Shop for ⚙️500`, 3000); return; }
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir); const o = camera.position; let x, z;
   if (dir.y < -0.02) { const t = -o.y / dir.y; x = o.x + dir.x * t; z = o.z + dir.z * t; } else { x = o.x + dir.x * 220; z = o.z + dir.z * 220; }
   x = clamp(x, -BT.half + 10, BT.half - 10); z = clamp(z, -BT.half + 10, BT.half - 10); const d = Math.hypot(x - playerPos.x, z - playerPos.z);

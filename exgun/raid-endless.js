@@ -3,7 +3,7 @@
 //   You and 99 NPC soldiers (100 on your side) hold the field against endless waves — 100 enemy soldiers per wave, no end.
 //   Between waves you get a 12 s breather: your army is brought back up to 100, you are resupplied and healed. Every wave is a bit tougher
 //   (more health, better aim, more elites, harder soldier types) and from wave 5 enemy vehicles join in. You have 3 lives — when you fall you
-//   respawn at your base after 6 s, and when the lives run out the run is over. Every 5 waves you earn a ☢️ nuke (N). Survive as long as you can.
+//   respawn at your base after 6 s, and when the lives run out the run is over. At 15 kills, and every 5 waves, you earn a ☢️ nuke (N). Survive as long as you can.
 //   Rewards (XP + scrap) grow with every wave you survive. Built on the Team Battle engine; far soldiers are drawn as simple silhouettes so a
 //   battle of 200 runs smoothly.
 // ═══════════════════════════════════════════════════════════════════════════════
