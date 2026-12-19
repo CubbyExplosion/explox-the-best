@@ -49,7 +49,7 @@ function sciTick(){document.getElementById('totals').textContent=sciTotals()}
 sciTick();setInterval(sciTick,5000);
 var vid=document.getElementById('vid'),grid=document.getElementById('grid'),sub=document.getElementById('sub'),cur=0,playAll=false;
 grid.innerHTML=LIST.map(function(v,i){return '<button class="v" data-i="'+i+'"><span class="pic"><img src="../science/'+v[0]+'.jpg?v=3" alt="" loading="lazy"><i>'+v[2]+'</i></span><b>'+v[1]+'</b><span class="mut">'+STATS[i]+'</span></button>'}).join('');
-function play(i){cur=i;var v=LIST[i];document.getElementById('player').style.display='block';vid.poster='../science/'+v[0]+'.jpg?v=3';vid.src='../science/'+v[0]+'.mp4?v=2';document.getElementById('now').textContent=v[1];document.getElementById('nowstats').textContent=STATS[i];
+function play(i){cur=i;var v=LIST[i];document.getElementById('player').style.display='block';vid.poster='../science/'+v[0]+'.jpg?v=3';vid.src='../science/'+v[0]+'.mp4?v=3';document.getElementById('now').textContent=v[1];document.getElementById('nowstats').textContent=STATS[i];
  var p=vid.play();if(p&&p.catch)p.catch(function(){});grid.querySelectorAll('.v').forEach(function(b){b.classList.toggle('on',+b.dataset.i===i)});window.scrollTo({top:document.getElementById('player').offsetTop-8,behavior:'smooth'})}
 grid.onclick=function(e){var b=e.target.closest('.v');if(b){playAll=false;play(+b.dataset.i)}};
 document.getElementById('all').onclick=function(){playAll=true;play(0)};
