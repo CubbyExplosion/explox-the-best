@@ -1613,7 +1613,7 @@ if(BR_ID){document.addEventListener('keydown',function(e){if(e.target&&/INPUT|TE
 /* ---------- sign in: a name and a passcode, kept on this computer. Each account has its own shop. ---------- */
 function sipHash(s){var a=0xdeadbeef,b=0x41c6ce57;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
  a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return ('0000000'+(b>>>0).toString(16)).slice(-8)+('0000000'+(a>>>0).toString(16)).slice(-8)}
-var SEED_ACCOUNTS={'CUBBY EXPLOSION':'c8e97b1826ce0eff'};
+var SEED_ACCOUNTS={'CUBBY EXPLOSION':'5e7a9f5e73bfcc3e'};
 function accounts(){var a={};try{a=JSON.parse(localStorage.getItem('sip_shop-tycoon_accounts'))||{}}catch(e){}for(var n in SEED_ACCOUNTS)a[n]=SEED_ACCOUNTS[n];return a}
 function setWho(w){try{if(w===null)sessionStorage.removeItem('sip_shop-tycoon_who');else sessionStorage.setItem('sip_shop-tycoon_who',w)}catch(e){}location.reload()}
 function signIn(make){var n=$('siName').value.trim().replace(/\s+/g,' ').toUpperCase(),p=$('siPin').value,a=accounts();
