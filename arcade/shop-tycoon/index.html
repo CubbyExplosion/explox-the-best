@@ -432,7 +432,7 @@ function sanitize(o){var st=freshState();if(!o||typeof o!=='object')return st;
  if(o.ach&&typeof o.ach==='object')ACH.forEach(function(a){if(o.ach[a.id])st.ach[a.id]=1});
  st.rep=num(o.rep,3,1,5);st.clicks=Math.floor(num(o.clicks,0,0,1e9));st.vip=Math.floor(num(o.vip,0,0,BIG));
  st.evSeen=Math.floor(num(o.evSeen,0,0,1e9));st.celeb=Math.floor(num(o.celeb,0,0,1e9));st.away=Math.floor(num(o.away,0,0,1e9));
- st.played=num(o.played,0,0,1e10);st.won=!!o.won;st.best=!!o.best;st.firstSale=!!o.firstSale||st.sold>0;
+ st.played=num(o.played,0,0,1e10);st.won=!!o.won;st.best=!!o.best;st.boost5t=!!o.boost5t;st.firstSale=!!o.firstSale||st.sold>0;
  if(Array.isArray(o.br))o.br.slice(0,BRMAX).forEach(function(b,k){if(!b||typeof b!=='object')return;st.br.push({name:typeof b.name==='string'?b.name.slice(0,40):'Super SIP - '+townName(k),staff:Math.floor(num(b.staff,1,1,60)),mgr:Math.floor(num(b.mgr,0,0,15)),stk:Math.floor(num(b.stk,0,0,10)),px:num(b.px,1,.7,1.4),earned:num(b.earned,0,0,1e300),sent:num(b.sent,0,0,1e300),sold:num(b.sold,0,0,1e300),got:num(b.got,0,0,1e300)})});
  st.sup=Math.floor(num(o.sup,0,0,2));st.loan=num(o.loan,0,0,BIG);
  if(Array.isArray(o.trend))for(var i=0;i<8;i++)st.trend[i]=num(o.trend[i],1,.7,1.4);
@@ -1539,7 +1539,8 @@ function showBest(){$('bestRec').innerHTML=recordsHTML();show('ovBest',true);sWi
 function showWin(){confetti();$('winStats').textContent='Total earned: '+fmt(S.earned)+' SIP - Time played: '+fmtTime(S.played)+' - Days: '+S.day;show('ovWin',true);sWin()}
 function startGame(fresh){
  if(fresh){S=freshState(true);try{localStorage.removeItem(SAVE_KEY);if(!BR_ID)for(var q=1;q<=BRMAX;q++)localStorage.removeItem(brSaveKey(q))}catch(e){}}
- resetRuntime();R.q=1;state='play';show('ovTitle',false);ac();buildBar(true);buildPanel();last=performance.now()}
+ resetRuntime();R.q=1;state='play';show('ovTitle',false);ac();buildBar(true);buildPanel();last=performance.now();
+ if(WHO==='CUBBY EXPLOSION'&&!BR_ID&&!S.boost5t){S.boost5t=true;S.money=cb(S.money+5e12);save();toast('🚀 Booster: +5 T SIP!',true)}}
 function offlineCatchup(){R.robOff=0;
  var secs=Math.min(OFFLINE_CAP,Math.max(0,(Date.now()-S.savedAt)/1000));
  if(secs<45)return;
