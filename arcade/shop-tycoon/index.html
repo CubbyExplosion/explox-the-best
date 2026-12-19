@@ -428,7 +428,7 @@ function sanitize(o){var st=freshState();if(!o||typeof o!=='object')return st;
  if(typeof o.seen==='string'){var n=0;for(var j=0;j<o.seen.length&&j*4<NI;j++){var x=parseInt(o.seen[j],16)||0;for(var b=0;b<4;b++){if(x&(1<<b)&&j*4+b<NI){st.seen[j*4+b]=1;n++}}}st.nseen=n}
  if(Array.isArray(o.fav))o.fav.slice(0,NI).forEach(function(i){i=Math.floor(+i);if(i>=0&&i<NI)st.fav[i]=1});
  st.auto=o.auto!==false;
- UPG.forEach(function(u){var v=o.upg&&o.upg[u.id];st.upg[u.id]=Math.floor(num(v,0,0,500))});
+ UPG.forEach(function(u){var v=o.upg&&o.upg[u.id];st.upg[u.id]=Math.floor(num(v,0,0,1000))});
  st.exp=Math.floor(num(o.exp,0,0,MAXE));st.fp=Math.floor(num(o.fp,0,0,1e9));st.fran=Math.floor(num(o.fran,0,0,1e4));
  st.price=num(o.price,1,0.7,2);st.day=Math.floor(num(o.day,1,1,1e9));st.dayT=num(o.dayT,0,0,DAY);
  if(o.ach&&typeof o.ach==='object')ACH.forEach(function(a){if(o.ach[a.id])st.ach[a.id]=1});
@@ -471,16 +471,17 @@ var R={q:0,vis:[],autoAcc:0,stockAcc:0,ev:null,evLeft:0,sr:[],derived:null,parts
  rate:{sold:0,cash:0,cust:0,main:0,_m:0,_s:0,_c:0,_u:0,_t:0},unlockSeen:0,wtDirty:true,wt:null,wtSum:1,ptr:0,lastRep:3,msgs:[]};
 R.brR=[];R.brT=[];R.sr=new Float64Array(NI);R.actI=[];R.actW=[];R.actR=[];R.actP=[];R.nAct=0;R.lump=0;R.emaRate=0;R.lastSold=0;R.happy=1;R.riv={};R.u=0;
 
-function maxStaff(){return 100}   // every staff type can reach level 100
-function maxMgr(){return 100}
+function maxStaff(){return 1000}   // every staff type can reach level 1000
+function maxMgr(){return 1000}
+function staffBoost(n,top){return Math.pow(top,Math.max(0,n-20)/980)}   // past 20, each worker gets faster: at 1000 they are 'top' times faster
 function upMax(u){return u.max==='staff'?maxStaff():u.max==='mgr'?maxMgr():u.max}
-function upCost(u){var l=lv(u.id);var c=u.base*Math.pow(u.g,l)*R.derived.im;return c<1e9?Math.ceil(c):c}
+function upCost(u){var l=lv(u.id);var c=u.base*(u.k==='staff'&&l>100?Math.pow(u.g,100)*Math.pow(1.01,l-100):Math.pow(u.g,l))*R.derived.im;return c<1e9?Math.ceil(c):c}
 function curEvent(){return R.ev}
 function derive(){
  var d={};
  d.sp=(1+0.05*lv('manager'))*(1+0.08*lv('scanner'))*(1+0.06*S.train)*(0.75+0.25*S.morale)*(S.sick>0?0.8:1);
- d.cr=lv('cashier')*0.22*d.sp*1.2*(S.broke.till?0.5:1)*(R.work?0.7:1);
- d.stockRate=lv('stocker')*2.5*d.sp;
+ d.cr=Math.min(1e6,lv('cashier')*0.22*d.sp*1.2*staffBoost(lv('cashier'),1000/0.264))*(S.broke.till?0.5:1)*(R.work?0.7:1);
+ d.stockRate=lv('stocker')*2.5*d.sp*staffBoost(lv('stocker'),8000);
  var ads=lv('flyers')*.05+lv('radio')*.08+lv('tv')*.12+lv('bill')*.2+lv('holiday')*.8+lv('super')*1.5;
  d.ads=ads;
  var rep=0.6+0.2*S.rep;
@@ -497,7 +498,7 @@ function derive(){
  d.wm=Math.max(0.5,1-0.02*lv('whole'));
  d.pm=1+0.2*S.fp;d.cleanRate=lv('cleaner')*0.25*d.sp;d.cf=0.7+0.3*S.clean/100;d.im=Math.pow(10,2.5*Math.min(S.fran,89));
  d.slots=Math.round((12+10*S.exp)*Math.pow(1.25,lv('racks')));
- d.qMax=(8+12*S.exp)*(1+5*lv('magnet'));
+ d.qMax=Math.max((8+12*S.exp)*(1+5*lv('magnet')),d.cr*1.5);
  R.derived=d;return d}
 function mkt(i){var c=ITEMS[i].cat,sh=(S.sh.cat===c&&S.sh.left>0)?1.25:1;return ITEMS[i].price*S.trend[c]*((S.comp[0]+S.comp[1])/2)*sh}
 function myPrice(i){return S.ip[i]>0?S.ip[i]:mkt(i)}
@@ -817,6 +818,8 @@ function drawAC(){var x=184,y=8,t=performance.now()/600;cx.save();cx.fillStyle='
 function buyUpg(id){var u=UBY[id];if(!u)return false;var l=lv(id);if(l>=upMax(u))return false;var c=upCost(u);
  if(S.money<c){sBad();return false}S.money-=c;S.upg[id]=l+1;sBuy();derive();
  if(u.k==='staff')toast(u.e+' Hired: '+u.n+' #'+(l+1));if(id==='ac')toast('AC level '+(l+1)+': more people are coming in to cool down');if(id==='magnet')toast('🧲 The Human Magnet is on: 500% more people!',true);if(id==='signal'){ringAll();toast('Ring ring! Every phone in town got your advert: +57% customers',true)}return true}
+function hireMax(id){var u=UBY[id],n=0;derive();while(lv(id)<upMax(u)){var c=upCost(u);if(S.money<c)break;S.money-=c;S.upg[id]=lv(id)+1;n++}
+ if(!n){sBad();return 0}sBuy();derive();save();toast(u.e+' Hired '+n+' more: '+u.n+' is now level '+lv(id),true);return n}
 function buyExpand(){if(S.exp>=MAXE)return false;var c=expCost(S.exp);if(S.money<c){sBad();return false}
  S.money-=c;S.exp++;sLevel();toast('🏬 Expanded: '+LOCS[S.exp]+'!');derive();R.wtDirty=true;return true}
 function jobLvl(sk){return Math.floor(S.job.skills[sk])}
@@ -1058,7 +1061,7 @@ function buildPanel(){
   var hh=document.createElement('div');hh.className='h';
   hh.textContent=tabNow==='staff'?'Staff cost wages every day. More space means more staff (expand the shop!).':tabNow==='ads'?'Family-friendly adverts bring in more customers.':'Make your shop better.';elPanel.appendChild(hh);
   UPG.filter(function(u){return kinds.indexOf(u.k)>=0}).forEach(function(u){var r=mkRow(elPanel,u.e);
-   var b=mkBtn(r,'Buy','g',function(){buyUpg(u.id)});
+   var b=mkBtn(r,'Buy','g',function(){buyUpg(u.id)}),bm=u.k==='staff'?mkBtn(r,'Max','p',function(){hireMax(u.id)}):null;
    rows.push(function(){var l=lv(u.id),mx=upMax(u);r.n.textContent=u.n+'  Lv '+l+' / '+mx;
     var extra='';if(u.id==='cashier')extra=' Serving '+fmt(R.derived.cr)+' customers/s.';
     if(u.id==='stocker')extra=' Ordering '+fmt(R.derived.stockRate)+' items/s.';
@@ -1068,7 +1071,8 @@ function buildPanel(){
     if(u.id==='whole')extra=' Now '+Math.round(R.derived.wm*100)+'% of normal cost.';
     r.s.textContent=u.d+extra;
     if(l>=mx){b.textContent=(u.id==='manager'&&l>=maxMgr())||(u.max==='staff'&&l>=maxStaff())?'Full - expand!':'MAX';b.disabled=true}
-    else{b.textContent='Buy '+fmt(upCost(u))+' SIP';b.disabled=S.money<upCost(u)}})})
+    else{b.textContent='Buy '+fmt(upCost(u))+' SIP';b.disabled=S.money<upCost(u)}
+    if(bm)bm.disabled=b.disabled})})
  } else if(tabNow==='shop'){
   var qb=document.createElement('div');qb.className='ctl';qb.innerHTML='<b>All shelf prices:</b><button class="sm b" id="aMk">Market</button><button class="sm x" id="aDn">-5%</button><button class="sm x" id="aUp">+5%</button><button class="sm p" id="aCo">Cost+20%</button>';elPanel.appendChild(qb);
   function allSet(f){for(var j=0;j<R.actI.length;j++){var i=R.actI[j];f(i)}R.wtDirty=true}
