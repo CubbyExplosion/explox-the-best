@@ -338,6 +338,7 @@ var UPG=[
  {id:'cleaner',k:'staff',e:'🧹',n:'Cleaner',d:'Keeps the shop clean so customers keep coming.',base:40,g:1.25,max:'staff'},
  {id:'greeter',k:'staff',e:'👋',n:'Greeter',d:'Welcomes more customers in.',base:60,g:1.25,max:'staff'},
  {id:'manager',k:'staff',e:'🧑‍🏫',n:'Manager',d:'+5% speed for all staff.',base:400,g:1.4,max:'mgr'},
+ {id:'ac',k:'up',e:'❄️',n:'Stronger AC',d:'A cooler shop brings more people: +6% customers per level.',base:400,g:1.5,max:50},
  {id:'shelves',k:'up',e:'🗄️',n:'Bigger Shelves',d:'More room for every item.',base:25,g:1.5,max:100},
  {id:'scanner',k:'up',e:'📟',n:'Fast Scanners',d:'+8% staff speed.',base:250,g:1.5,max:100},
  {id:'bags',k:'up',e:'🛍️',n:'Big Bags',d:'Customers buy more items each.',base:600,g:1.7,max:100},
@@ -349,6 +350,7 @@ var UPG=[
  {id:'guard',k:'up',e:'💂',n:'Security Guard',d:'Stops robbers at the door: +4% chance per level.',base:800,g:1.5,max:100},
  {id:'cctv',k:'up',e:'📹',n:'Cameras',d:'Robbers are filmed and caught: you get some of the stolen money back (+3% per level).',base:1500,g:1.5,max:100},
  {id:'alarm',k:'up',e:'🚨',n:'Alarm System',d:'Scares robbers away before they come in: +5% chance per level.',base:3000,g:1.55,max:100},
+ {id:'signal',k:'ad',e:'📲',n:'Signal Call Ad',d:'Your advert rings every phone in town. +57% customers. (one only)',base:250000,g:1,max:1,f:.57},
  {id:'flyers',k:'ad',e:'📄',n:'Flyers',d:'+5% customers.',base:150,g:1.45,max:100,f:.05},
  {id:'radio',k:'ad',e:'📻',n:'Radio Jingle',d:'+8% customers.',base:3000,g:1.5,max:100,f:.08},
  {id:'tv',k:'ad',e:'📺',n:'TV Spot',d:'+12% customers.',base:80000,g:1.55,max:100,f:.12},
@@ -483,7 +485,7 @@ function derive(){
  d.em=em;
  d.cf=0.7+0.3*S.clean/100;var hr=S.dayT/DAY*24;d.hour=hr;d.open=!S.manual&&(S.h24||(hr>=S.oh&&hr<S.ch))&&!(R.work&&lv('cashier')<1);
  var tr=(S.h24?(trafficHour(hr)||0.25):trafficHour(8+(hr-S.oh)*12/Math.max(6,S.ch-S.oh)))*DOWM[(S.day-1)%7]*1.9;
- d.lamAvg=d.cf*(1.0+0.15*lv('greeter'))*(1+ads)*rep*Math.pow(1.17,S.exp)*(1+0.1*S.fp)*em*(1+0.25*S.loyal)*(S.rivNear>0?0.9:1);
+ d.lamAvg=d.cf*(1.0+0.15*lv('greeter'))*(1+ads)*rep*Math.pow(1.17,S.exp)*(1+0.1*S.fp)*em*(1+0.25*S.loyal)*(S.rivNear>0?0.9:1)*(1+0.06*lv('ac'))*(1+0.57*lv('signal'));
  d.lam=d.lamAvg*tr;d.traf=tr;
  d.dl=Math.max(0.4,1-0.06*lv('warehouse'));
  d.basket=1+0.2*lv('bags');
@@ -806,9 +808,11 @@ function restockAll(){R.derived||derive();var bought=0;if(R.wtDirty)weights();
   if(need>0){need=Math.min(need,Math.floor(budget/c));if(need>0){var n=buyStock(i,need);budget-=n*c;bought+=n>0?1:0}}}
  if(!bought)sBad();else R.wtDirty=true}
 function stockFavs(){var n=0,cap=R.derived.cap;for(var i=0;i<R.u&&n<300;i++)if(S.fav[i]){var need=Math.min(cap,10)-S.stock[i]-pendOf(i);if(need>=1&&buyStock(i,need)>0)n++}R.wtDirty=true;if(!n)sBad();else toast('Stocked '+n+' favourites')}
+function ringAll(){for(var i=0;i<4;i++){var t=i*0.55;[0,0.08,0.16,0.24].forEach(function(d,j){tone(j%2?1320:1050,t+d,0.07,'square',0.06)})}}
+function drawAC(){var x=184,y=8,t=performance.now()/600;cx.save();cx.fillStyle='#f4f7fa';cx.strokeStyle='#8a97a6';cx.lineWidth=1.5;cx.fillRect(x,y,88,24);cx.strokeRect(x,y,88,24);cx.fillStyle='#5b6b7c';cx.fillRect(x+8,y+17,72,3);cx.fillStyle=Math.sin(t*3)>0?'#37d67a':'#2a9d5c';cx.fillRect(x+77,y+5,5,5);cx.strokeStyle='rgba(120,200,255,.75)';cx.lineWidth=2;for(var i=0;i<4;i++){var k=(t+i*0.25)%1;cx.globalAlpha=1-k;cx.beginPath();cx.moveTo(x+14+i*20,y+27+k*16);cx.quadraticCurveTo(x+20+i*20,y+32+k*16,x+26+i*20,y+27+k*16);cx.stroke()}cx.restore()}
 function buyUpg(id){var u=UBY[id];if(!u)return false;var l=lv(id);if(l>=upMax(u))return false;var c=upCost(u);
  if(S.money<c){sBad();return false}S.money-=c;S.upg[id]=l+1;sBuy();derive();
- if(u.k==='staff')toast(u.e+' Hired: '+u.n+' #'+(l+1));return true}
+ if(u.k==='staff')toast(u.e+' Hired: '+u.n+' #'+(l+1));if(id==='ac')toast('AC level '+(l+1)+': more people are coming in to cool down');if(id==='signal'){ringAll();toast('Ring ring! Every phone in town got your advert: +57% customers',true)}return true}
 function buyExpand(){if(S.exp>=MAXE)return false;var c=expCost(S.exp);if(S.money<c){sBad();return false}
  S.money-=c;S.exp++;sLevel();toast('🏬 Expanded: '+LOCS[S.exp]+'!');derive();R.wtDirty=true;return true}
 function jobLvl(sk){return Math.floor(S.job.skills[sk])}
@@ -1449,7 +1453,7 @@ function drawBranch(dt,b){
  for(var i=0;i<nc;i++){var x=((R_t*55+i*170)%1000)-100,li=(i*3+b.staff)%12;person(x,272,li,Math.floor((R_t*9+i)%8),1);cx.drawImage(propSprite('basket').c,x+9,230,22,13)}
  if(!d.open||hr<6||hr>=19){cx.fillStyle=d.open?'rgba(10,10,60,.14)':'rgba(10,10,60,.38)';cx.fillRect(0,0,W,H)}
  var rate=brRate(b),raw=brRaw(b);cx.fillStyle='rgba(20,20,40,.75)';rrp(cx,W-210,258,200,34,8);cx.fill();cx.fillStyle=raw>=BR_CAP?'#ff8a80':'#8cffb0';cx.font='bold 15px sans-serif';cx.textAlign='center';cx.fillText(fmt(rate)+' / 1000 SIP/s'+(raw>=BR_CAP?' capped!':''),W-110,280);cx.textAlign='left'}
-function drawScene(dt){if(R.view>0&&S.br[R.view-1]){R.vis=R.vis;drawBranch(dt,S.br[R.view-1]);return}if(GFX==='cartoon')drawCartoon(dt);else drawReal(dt)}
+function drawScene(dt){if(R.view>0&&S.br[R.view-1]){R.vis=R.vis;drawBranch(dt,S.br[R.view-1]);return}if(GFX==='cartoon')drawCartoon(dt);else drawReal(dt);if(lv('ac'))drawAC()}
 function drawCartoon(dt){
  var E=S.exp,wc=WALLS[E];
  var g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,wc[0]);g.addColorStop(1,wc[1]);cx.fillStyle=g;cx.fillRect(0,0,W,H);
