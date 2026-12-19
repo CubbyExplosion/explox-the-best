@@ -313,7 +313,9 @@ var BRU={staff:{n:'Staff',e:'🧑‍🤝‍🧑',max:60,cost:function(b){return 
 function brUpCost(b,k){return BRU[k].cost(b)*R.derived.im}
 function buyBrUp(b,k){var u=BRU[k];if(b[k]>=u.max){return false}var c=brUpCost(b,k);if(S.money<c){sBad();return false}S.money-=c;b[k]++;sBuy();return true}
 function buyBranch(){if(S.br.length>=BRMAX){return false}var c=brCost(S.br.length+1);if(S.money<c){sBad();return false}S.money-=c;S.br.push(newBranch(S.br.length+1));sLevel();toast('🏪 New branch opened: '+S.br[S.br.length-1].name+'!',true);buildBar(true);return true}
+var BIGMAX=14;function bigRate(){return S.big>0?Math.pow(10,S.big+3):0}
 function branchesTick(dt){var d=R.derived,m=d.pm*d.im;
+ if(S.big>0){var bi=bigRate()*dt;S.money=cb(S.money+bi);S.earned=cb(S.earned+bi);S.runEarned=cb(S.runEarned+bi);S.acc.rev=cb(S.acc.rev+bi);R.rate._c+=bi}
  if(S.xtra>0){var xi=S.xtra*100*dt;S.money=cb(S.money+xi);S.earned=cb(S.earned+xi);S.runEarned=cb(S.runEarned+xi);S.acc.rev=cb(S.acc.rev+xi);R.rate._c+=xi}
  if(!S.x1k&&(R.rate.main>=BR_CAP||R.rate.cash>=1000))S.x1k=true;
  for(var i=0;i<0;i++){var b=S.br[i],base=brRate(b),inc=base*dt*m;   // old pretend-branch income removed: every branch is now its own full game
@@ -452,7 +454,7 @@ function sanitize(o){var st=freshState();if(!o||typeof o!=='object')return st;
  if(o.rec&&typeof o.rec==='object')for(var k in st.rec)st.rec[k]=num(o.rec[k],st.rec[k],-BIG,BIG);
  st.di=num(o.di,0,0,BIG);st.streak=num(o.streak,0,0,BIG);
  if(Array.isArray(o.riv))for(var i=0;i<6;i++){st.riv[i]=num(o.riv[i],0,0,BIG);st.rivBest[i]=num(o.rivBest&&o.rivBest[i],0,0,BIG);st.rivSk[i]=num(o.rivSk&&o.rivSk[i],st.rivSk[i],.4,1.5)}
- st.rank=Math.floor(num(o.rank,1,1,7));st.h24=!!o.h24;if(o.rob&&typeof o.rob==='object'){st.rob={stop:Math.floor(num(o.rob.stop,0,0,1e9)),hit:Math.floor(num(o.rob.hit,0,0,1e9)),lost:num(o.rob.lost,0,0,1e300)}}st.rb=!!o.rb;st.xtra=Math.floor(num(o.xtra,0,0,1e9));st.x1k=!!o.x1k||st.xtra>0;
+ st.rank=Math.floor(num(o.rank,1,1,7));st.h24=!!o.h24;if(o.rob&&typeof o.rob==='object'){st.rob={stop:Math.floor(num(o.rob.stop,0,0,1e9)),hit:Math.floor(num(o.rob.hit,0,0,1e9)),lost:num(o.rob.lost,0,0,1e300)}}st.rb=!!o.rb;st.xtra=Math.floor(num(o.xtra,0,0,1e9));st.x1k=!!o.x1k||st.xtra>0;st.big=Math.floor(num(o.big,0,0,14));
  if(o.cup&&typeof o.cup==='object'){var C=o.cup,sc=st.cup;sc.y0=num(C.y0,0,0,1e300);if(Array.isArray(C.riv))for(var i=0;i<6;i++)sc.riv[i]=num(C.riv[i],0,0,1e300);sc.wins=Math.floor(num(C.wins,0,0,1e6));sc.best=Math.floor(num(C.best,0,0,10));if(Array.isArray(C.hist))sc.hist=C.hist.slice(-50).map(function(h){return{y:Math.floor(num(h&&h.y,0,0,1e6)),r:Math.floor(num(h&&h.r,10,1,10)),v:num(h&&h.v,0,0,1e300)}})}
  st.savedAt=num(o.savedAt,Date.now(),0,Date.now()+60000);
  if(st.run>1e12)st.run=1e12;return st}
@@ -955,7 +957,7 @@ function syncFrames(){
  while(brBox.children.length>S.br.length)brBox.removeChild(brBox.lastChild);
  for(var k=0;k<brBox.children.length;k++){var on=R.view===k+1,st=brBox.children[k].style;st.top=top+'px';st.height='calc(100% - '+top+'px)';st.opacity=on?1:0;st.pointerEvents=on?'auto':'none';st.zIndex=on?60:-1}
  drawSwitcher()}
-function syncPayload(){return {regv:S.regv.slice(),rv:S.regVisits,loyal:S.loyal,money:S.money,upg:S.upg,exp:S.exp,fp:S.fp,fran:S.fran,xtra:S.xtra||0,oh:S.oh,ch:S.ch,h24:S.h24}}
+function syncPayload(){return {regv:S.regv.slice(),rv:S.regVisits,loyal:S.loyal,money:S.money,upg:S.upg,exp:S.exp,fp:S.fp,fran:S.fran,xtra:S.xtra||0,big:S.big||0,oh:S.oh,ch:S.ch,h24:S.h24}}
 function brSaveKey(q){return SAVE_BASE+'_br'+q}
 function sellPrice(k){return Math.max(100,Math.round((R.brR[k-1]||0)*86400))}   // a shop is worth everything it can sell in one real day: its SIP per second x 86,400 seconds
 function sellShop(k){var b=S.br[k-1];if(!b)return;var rate=R.brR[k-1]||0,price=sellPrice(k);
@@ -980,7 +982,7 @@ if(!BR_ID)setInterval(function(){try{if(!S||!brBox)return;for(var k=0;k<brBox.ch
 window.addEventListener('message',function(e){
  if(BR_ID){if(e.origin===location.origin&&e.data&&e.data.sipStop){BRW.stop=true;return}var q=e.origin===location.origin&&e.data&&e.data.sipSync;if(q&&S){var un=S.money-BRW.ref;S.money=q.money+un;BRW.ref=q.money;BRW.ready=true;if(q.regv){for(var ri3=0;ri3<12;ri3++)S.regv[ri3]=(q.regv[ri3]|0)+((BRW.d&&BRW.d[ri3])|0);S.regVisits=(q.rv|0)+(BRW.dv|0);S.loyal=+q.loyal||0}   // same regulars, same loyalty everywhere
     // every shop has its own staff, upgrades and expansion; only the money (and the income boost) is shared
- S.fp=q.fp|0;S.fran=q.fran|0;S.xtra=q.xtra|0;S.x1k=true;R.wtDirty=true;try{derive()}catch(x){}}return}   // a branch is the same shop in another place: same money, upgrades, staff and hours as the main shop
+ S.fp=q.fp|0;S.fran=q.fran|0;S.xtra=q.xtra|0;S.big=q.big|0;S.x1k=true;R.wtDirty=true;try{derive()}catch(x){}}return}   // a branch is the same shop in another place: same money, upgrades, staff and hours as the main shop
  if(e.origin!==location.origin||!S)return;var d=e.data;if(d&&d.sipSwitch){switchBy(d.sipSwitch);return}var id=d&&d.sipBranch,b=S.br[id-1],earned=d&&+d.earned;
  if(!b||!(earned>=0))return;if(d.md&&isFinite(d.md))S.money=cb(S.money+d.md);
  if(d.rvd>0){S.regVisits+=d.rvd;if(Array.isArray(d.rd))for(var ri2=0;ri2<12;ri2++)S.regv[ri2]+=d.rd[ri2]|0}   // the same regular customers visit every shoptry{e.source.postMessage({sipSync:syncPayload()},location.origin)}catch(x){}
@@ -1079,8 +1081,9 @@ function buildPanel(){
   rows.push(function(){r.n.textContent='Location: '+(S.exp<LOCS.length?LOCS[S.exp]:'?')+(S.fran?'  (Chain scale x'+fmt(R.derived.im)+')':'');
    if(S.exp>=MAXE){r.s.textContent='Your empire is complete! Franchise to scale up even more.';b.textContent='MAX';b.disabled=true}
    else{r.s.textContent='Next: '+LOCS[S.exp+1]+'. +17% customers, +6 staff slots per type, +10 shelf slots, longer queue. Rent goes up!';b.textContent='Expand '+fmt(expCost(S.exp));b.disabled=S.money<expCost(S.exp)}});
-  var mg=document.createElement('div');mg.innerHTML='<div class="h">🏬 Running the shop</div><div class="ctl"><button class="sm b" id="mOpen"></button><button class="sm b" id="mH24"></button><button class="sm g" id="mXtra"></button><label>Opens <input type="range" id="mOh" min="5" max="11" step="1"> <b id="mOhT"></b></label><label>Closes <input type="range" id="mCh" min="16" max="23" step="1"> <b id="mChT"></b></label></div><div class="h">🧱 Shop layout (drag a category into a spot, or tap a category then a spot)</div><div class="chips" id="layChips"></div><div class="lay" id="laySlots"></div><div class="ctl"><button class="sm b" id="mDock"></button></div>';elPanel.appendChild(mg);
-  buildLayout();$('mDock').onclick=function(){S.checkDel=!S.checkDel;sPop()};$('mH24').onclick=function(){S.h24=!S.h24;R.wtDirty=true;sPop()};$('mXtra').onclick=function(){if(!S.x1k||S.money<1000){sBad();return}S.money=cb(S.money-1000);S.xtra++;sBuy();toast('⚡ Income boost bought! You now earn +'+fmt(S.xtra*100)+' extra SIP/s.')};
+  var mg=document.createElement('div');mg.innerHTML='<div class="h">🏬 Running the shop</div><div class="ctl"><button class="sm b" id="mOpen"></button><button class="sm b" id="mH24"></button><button class="sm g" id="mXtra"></button><button class="sm g" id="mBig"></button><label>Opens <input type="range" id="mOh" min="5" max="11" step="1"> <b id="mOhT"></b></label><label>Closes <input type="range" id="mCh" min="16" max="23" step="1"> <b id="mChT"></b></label></div><div class="h">🧱 Shop layout (drag a category into a spot, or tap a category then a spot)</div><div class="chips" id="layChips"></div><div class="lay" id="laySlots"></div><div class="ctl"><button class="sm b" id="mDock"></button></div>';elPanel.appendChild(mg);
+  buildLayout();$('mDock').onclick=function(){S.checkDel=!S.checkDel;sPop()};$('mH24').onclick=function(){S.h24=!S.h24;R.wtDirty=true;sPop()};$('mBig').onclick=function(){var t=S.big||0,c=Math.pow(10,t+5);if(t>=BIGMAX||S.money<c){sBad();return}S.money=cb(S.money-c);S.big=t+1;sBuy();save();toast('⚡ Money machine: now +'+fmt(bigRate())+' SIP/s!',true)};$('mXtra').onclick=function(){if(!S.x1k||S.money<1000){sBad();return}S.money=cb(S.money-1000);S.xtra++;sBuy();toast('⚡ Income boost bought! You now earn +'+fmt(S.xtra*100)+' extra SIP/s.')};
+  rows.push(function(){var t=S.big||0,c=Math.pow(10,t+5);$('mBig').textContent=t>=BIGMAX?'⚡ Money machine full: +'+fmt(bigRate())+' SIP/s':'⚡ Pay '+fmt(c)+' SIP for +'+fmt(Math.pow(10,t+4))+' SIP/s'+(t?' (now +'+fmt(bigRate())+'/s)':'');$('mBig').disabled=t>=BIGMAX||S.money<c});
   rows.push(function(){$('mXtra').textContent=S.x1k?'⚡ Pay 1,000 SIP for +100 SIP/s (you have +'+fmt(S.xtra*100)+'/s)':'🔒 Reach 1,000 SIP/s to unlock the income boost';$('mXtra').disabled=!S.x1k||S.money<1000});
   rows.push(function(){$('mH24').textContent='🌙 Open 24/7: '+(S.h24?'ON (wages x2, power +50%, quiet at night)':'OFF')});
   rows.push(function(){$('mDock').textContent='Check deliveries by hand: '+(S.checkDel?'ON':'OFF')});
