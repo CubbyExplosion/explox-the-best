@@ -34,7 +34,7 @@ button.main{background:linear-gradient(90deg,#8e5bff,#ff4fa3)}
 <img class="banner" src="banner.jpg" alt="SciKids. Fun science with pictures and quizzes">
 <div class="head">
   <img src="logo.png" alt="">
-  <div><h1>SciKids</h1><div><b id="totals">1M subscribers, 114M views, 10M likes</b></div><div class="mut">10 videos.</div></div>
+  <div><h1>SciKids</h1><div><b id="totals">1M subscribers, 144.2M views, 12.8M likes</b></div><div class="mut">11 videos.</div></div>
   <button id="sub">Subscribe</button>
   <button id="all" class="main">Play all</button>
 </div>
@@ -42,8 +42,8 @@ button.main{background:linear-gradient(90deg,#8e5bff,#ff4fa3)}
 <div id="grid"></div>
 </main>
 <script>
-var LIST=[['10-forces-and-flight','Forces and Flight: Why Things Fall, Float and Fly','8:42'],['09-bugs','Bugs: The Tiny World of Insects','8:58'],['08-plants','Plants: The Green Machines','9:01'],['07-weather','Weather: Clouds, Rain, Snow and Storms','9:10'],['06-electricity-and-magnets','Electricity and Magnets','9:28'],['05-your-amazing-body','Your Amazing Body','9:01'],['04-volcanoes-and-earthquakes','Volcanoes and Earthquakes','9:23'],['03-ocean','Ocean: Amazing Animals Under the Sea','9:09'],['02-dinosaurs','Dinosaurs: Giants of the Past','9:34'],['01-space','Space: A Trip Around the Solar System','9:36']];
-var STATS=['19 Dec 2026, 27.8M views, 2.6M likes','18 Dec 2026, 21.4M views, 1.9M likes','17 Dec 2026, 15.8M views, 1.3M likes','16 Dec 2026, 14.2M views, 1.3M likes','15 Dec 2026, 9.6M views, 0.82M likes','14 Dec 2026, 8.7M views, 0.7M likes','13 Dec 2026, 7.3M views, 0.64M likes','12 Dec 2026, 4.1M views, 0.33M likes','11 Dec 2026, 3.2M views, 0.27M likes','10 Dec 2026, 1.9M views, 0.14M likes'];
+var LIST=[['11-germs','Germs: How We Get Sick and Get Better','16:22'],['10-forces-and-flight','Forces and Flight: Why Things Fall, Float and Fly','8:42'],['09-bugs','Bugs: The Tiny World of Insects','8:58'],['08-plants','Plants: The Green Machines','9:01'],['07-weather','Weather: Clouds, Rain, Snow and Storms','9:10'],['06-electricity-and-magnets','Electricity and Magnets','9:28'],['05-your-amazing-body','Your Amazing Body','9:01'],['04-volcanoes-and-earthquakes','Volcanoes and Earthquakes','9:23'],['03-ocean','Ocean: Amazing Animals Under the Sea','9:09'],['02-dinosaurs','Dinosaurs: Giants of the Past','9:34'],['01-space','Space: A Trip Around the Solar System','9:36']];
+var STATS=['19 Dec 2026, 30.2M views, 2.81M likes','19 Dec 2026, 27.8M views, 2.6M likes','18 Dec 2026, 21.4M views, 1.9M likes','17 Dec 2026, 15.8M views, 1.3M likes','16 Dec 2026, 14.2M views, 1.3M likes','15 Dec 2026, 9.6M views, 0.82M likes','14 Dec 2026, 8.7M views, 0.7M likes','13 Dec 2026, 7.3M views, 0.64M likes','12 Dec 2026, 4.1M views, 0.33M likes','11 Dec 2026, 3.2M views, 0.27M likes','10 Dec 2026, 1.9M views, 0.14M likes'];
 function sciShow(s){return s.replace(/(^|\s)(0\.\d+)M/g,function(_,a,n){return a+Math.round(n*1000)+'K'})}
 function sciTotals(){var m=Math.max(0,Math.floor((Date.now()-1797651616000)/60000)),v=0,l=0;STATS.forEach(function(s){v+=parseFloat(s.split(', ')[1])*1e6;l+=parseFloat(s.split(', ')[2])*1e6});function n(x){var u=['','K','M','B','T','Q','Qi','Sx','S','O','N','D'],i=0;while(x>=1000&&i<u.length-1){x/=1000;i++}return Math.floor(x*100+1e-6)/100+u[i]}return n(1e6+Math.floor(m/60))+' subscribers, '+n(v+2*m)+' views, '+n(l+m)+' likes'}
 function sciTick(){document.getElementById('totals').textContent=sciTotals()}
