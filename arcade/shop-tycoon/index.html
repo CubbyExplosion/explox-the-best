@@ -146,7 +146,7 @@ table.rp{width:100%;border-collapse:collapse;font-size:14px}table.rp td,table.rp
   <li>Hire <b>cashiers</b> (auto-sell), <b>stockers</b> (auto-restock), <b>greeters</b> and <b>managers</b>.</li>
   <li>Expand the shop, buy ads and upgrades. Watch for daily events and the seasons.</li>
   <li>You choose the <b>price of every item</b>. Customers compare it to the market price. Watch rent, wages, power and tax in the Report tab.</li>
-  <li>Each shop can earn at most <b>1000 SIP/s</b> (base). To earn more, <b>open branches</b> in new streets from the bar above the shop. Franchise multipliers are applied after the cap.</li>
+  <li>Each shop can earn at most <b>1000 SIP/s</b> (base). To earn more, <b>open branches</b> in new streets from the bar above the shop, or buy the <b>Money machine</b>, which takes the limit away. Franchise multipliers are applied after the cap.</li>
   <li>Go <b>Franchise</b> for permanent bonuses once you have sold enough.</li>
   <li>Goal: <b>1,000,000 items sold</b>. Your shop keeps working while you are away (up to 8 hours).</li>
   <li>Keys: Space = serve, P / Esc = pause, M = mute.</li>
@@ -561,7 +561,7 @@ function serveOne(c,manual){
   else{addRep(0.2,1);review('Way too expensive!',1);if(c){floatText(c.x,170,'Too pricey!','#d32f2f')}sBad();return 'refuse'}}
  if(c&&c.reg)P*=0.95;
  var rev0=qty*P*t.pm*d.pm*d.im,tipA=rev0*(0.05+Math.random()*0.1),rev=rev0+tipA;S.acc.cat[ITEMS[item].cat]+=rev;
- S.stock[item]-=qty;bookSale(qty,rev);S.acc.rev=cb(S.acc.rev+rev);R.capLeft-=rev;R.rate._m+=rev;if(c&&c.reg){S.regVisits++;if(c.ri>=0)S.regv[c.ri]++;if(BR_ID){BRW.d=BRW.d||[];BRW.dv=(BRW.dv||0)+1;if(c.ri>=0)BRW.d[c.ri]=(BRW.d[c.ri]||0)+1}if(Math.random()<.5)floatText(c.x,110,'❤ '+c.reg+' is back!','#d6336c')}
+ S.stock[item]-=qty;bookSale(qty,rev);S.acc.rev=cb(S.acc.rev+rev);R.capLeft=Math.max(0,R.capLeft-rev);R.rate._m+=rev;if(c&&c.reg){S.regVisits++;if(c.ri>=0)S.regv[c.ri]++;if(BR_ID){BRW.d=BRW.d||[];BRW.dv=(BRW.dv||0)+1;if(c.ri>=0)BRW.d[c.ri]=(BRW.d[c.ri]||0)+1}if(Math.random()<.5)floatText(c.x,110,'❤ '+c.reg+' is back!','#d6336c')}
  if(!S.seen[item]){S.seen[item]=1;S.nseen++}
  if(hag){addRep(.6,1);review('Haggled a discount.',3)}else if(ratio<0.9){addRep(1,1);review('Great prices!',5)}else{addRep(0.9,1);review('Fair prices, nice shop.',4)}
  var rv=rev/d.im,paid=Math.ceil(rv/5)*5;if(paid<rv)paid=rv;
@@ -594,9 +594,9 @@ function bulkCalc(n,factor,apply){
 function serveBulk(n){
  var d=R.derived;if(R.wtDirty)weights();
  var est=bulkCalc(n,1,false),revEst=est[2]*d.im,factor=1;
- if(revEst>R.capLeft){factor=revEst>0?Math.max(0,R.capLeft/revEst):0;R.capHitT=R_t}
+ if(!(S.big>0)&&revEst>R.capLeft){factor=revEst>0?Math.max(0,R.capLeft/revEst):0;R.capHitT=R_t}
  var res=bulkCalc(n,factor,true),demandTot=res[0]*(factor>0?factor:1),soldTot=res[1],priceLost=res[3];
- var rev=res[2]*d.im*1.1;R.capLeft-=res[2]*d.im;R.rate._m+=rev;   // customers tip about 10% extra
+ var rev=res[2]*d.im*1.1;R.capLeft=Math.max(0,R.capLeft-res[2]*d.im);R.rate._m+=rev;   // customers tip about 10% extra
 
  var whole=Math.floor(soldTot+R.fracItems);R.fracItems=soldTot+R.fracItems-whole;
  var it=whole*d.im;
@@ -945,8 +945,8 @@ function buildBar(force){var bar=$('brbar');if(!force&&barN===S.br.length+1&&bar
  for(var k=0;k<=S.br.length;k++)(function(k){var b=document.createElement('button');b.onclick=function(){R.view=k;buildBar(true);buildPanel();sPop()};bar.appendChild(b);barBtns.push(b)})(k);
  var add=document.createElement('button');add.className='add';add.onclick=function(){if(buyBranch())buildBar(true)};bar.appendChild(add);barBtns.push(add);updateBar()}
 function updateBar(){for(var k=0;k<=S.br.length&&k<barBtns.length-1;k++){var b=barBtns[k],rate=k===0?R.rate.main:brRate(S.br[k-1]),raw=k===0?(R.capHitT>R_t-3?BR_CAP*2:rate):brRaw(S.br[k-1]);
-  b.className=(R.view===k?'on ':'')+(raw>=BR_CAP?'cap':'');
-  b.innerHTML=(k===0?'🏪 Home shop':'🏬 '+S.br[k-1].name.replace('Super SIP - ',''))+'<small>'+fmt(Math.min(rate,BR_CAP))+' / 1000 SIP/s'+(raw>=BR_CAP?' capped!':'')+'</small>'}
+  var free=S.big>0;b.className=(R.view===k?'on ':'')+(!free&&raw>=BR_CAP?'cap':'');
+  b.innerHTML=(k===0?'🏪 Home shop':'🏬 '+S.br[k-1].name.replace('Super SIP - ',''))+'<small>'+(free?fmt(k===0?rate:brRaw(S.br[k-1]))+' SIP/s (no limit)':fmt(Math.min(rate,BR_CAP))+' / 1000 SIP/s'+(raw>=BR_CAP?' capped!':''))+'</small>'}
  var add=barBtns[barBtns.length-1];if(add){if(S.br.length>=BRMAX){add.textContent='All 50 shops open';add.disabled=true}else{var c=brCost(S.br.length+1);add.innerHTML='+ Open branch<small>'+fmt(c)+' SIP</small>';add.disabled=S.money<c}}}
 var brBox=null;
 function syncFrames(){
@@ -1457,7 +1457,7 @@ function drawBranch(dt,b){
  var nc=Math.min(8,2+Math.floor(brRate(b)/150));
  for(var i=0;i<nc;i++){var x=((R_t*55+i*170)%1000)-100,li=(i*3+b.staff)%12;person(x,272,li,Math.floor((R_t*9+i)%8),1);cx.drawImage(propSprite('basket').c,x+9,230,22,13)}
  if(!d.open||hr<6||hr>=19){cx.fillStyle=d.open?'rgba(10,10,60,.14)':'rgba(10,10,60,.38)';cx.fillRect(0,0,W,H)}
- var rate=brRate(b),raw=brRaw(b);cx.fillStyle='rgba(20,20,40,.75)';rrp(cx,W-210,258,200,34,8);cx.fill();cx.fillStyle=raw>=BR_CAP?'#ff8a80':'#8cffb0';cx.font='bold 15px sans-serif';cx.textAlign='center';cx.fillText(fmt(rate)+' / 1000 SIP/s'+(raw>=BR_CAP?' capped!':''),W-110,280);cx.textAlign='left'}
+ var rate=brRate(b),raw=brRaw(b);cx.fillStyle='rgba(20,20,40,.75)';rrp(cx,W-210,258,200,34,8);cx.fill();cx.fillStyle=!(S.big>0)&&raw>=BR_CAP?'#ff8a80':'#8cffb0';cx.font='bold 15px sans-serif';cx.textAlign='center';cx.fillText(S.big>0?fmt(raw)+' SIP/s (no limit)':fmt(rate)+' / 1000 SIP/s'+(raw>=BR_CAP?' capped!':''),W-110,280);cx.textAlign='left'}
 function drawScene(dt){if(R.view>0&&S.br[R.view-1]){R.vis=R.vis;drawBranch(dt,S.br[R.view-1]);return}if(GFX==='cartoon')drawCartoon(dt);else drawReal(dt);if(lv('ac'))drawAC();if(lv('magnet'))drawMagnet()}
 function drawCartoon(dt){
  var E=S.exp,wc=WALLS[E];
