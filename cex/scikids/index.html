@@ -42,10 +42,10 @@ button.main{background:linear-gradient(90deg,#8e5bff,#ff4fa3)}
 <div id="grid"></div>
 </main>
 <script>
-var LIST=[['01-space','Space: A Trip Around the Solar System','9:36'],['02-dinosaurs','Dinosaurs: Giants of the Past','9:40'],['03-ocean','Ocean: Amazing Animals Under the Sea','9:09'],['04-volcanoes-and-earthquakes','Volcanoes and Earthquakes','9:23'],['05-your-amazing-body','Your Amazing Body','9:01'],['06-electricity-and-magnets','Electricity and Magnets','9:28'],['07-weather','Weather: Clouds, Rain, Snow and Storms','9:10'],['08-plants','Plants: The Green Machines','9:01'],['09-bugs','Bugs: The Tiny World of Insects','8:58'],['10-forces-and-flight','Forces and Flight: Why Things Fall, Float and Fly','8:42']];
+var LIST=[['01-space','Space: A Trip Around the Solar System','9:36'],['02-dinosaurs','Dinosaurs: Giants of the Past','9:34'],['03-ocean','Ocean: Amazing Animals Under the Sea','9:09'],['04-volcanoes-and-earthquakes','Volcanoes and Earthquakes','9:23'],['05-your-amazing-body','Your Amazing Body','9:01'],['06-electricity-and-magnets','Electricity and Magnets','9:28'],['07-weather','Weather: Clouds, Rain, Snow and Storms','9:10'],['08-plants','Plants: The Green Machines','9:01'],['09-bugs','Bugs: The Tiny World of Insects','8:58'],['10-forces-and-flight','Forces and Flight: Why Things Fall, Float and Fly','8:42']];
 var vid=document.getElementById('vid'),grid=document.getElementById('grid'),sub=document.getElementById('sub'),cur=0,playAll=false;
 grid.innerHTML=LIST.map(function(v,i){return '<button class="v" data-i="'+i+'"><span class="pic"><img src="../science/'+v[0]+'.jpg" alt="" loading="lazy"><i>'+v[2]+'</i></span><b>'+v[1]+'</b></button>'}).join('');
-function play(i){cur=i;var v=LIST[i];document.getElementById('player').style.display='block';vid.poster='../science/'+v[0]+'.jpg';vid.src='../science/'+v[0]+'.mp4';document.getElementById('now').textContent=v[1];
+function play(i){cur=i;var v=LIST[i];document.getElementById('player').style.display='block';vid.poster='../science/'+v[0]+'.jpg';vid.src='../science/'+v[0]+'.mp4?v=2';document.getElementById('now').textContent=v[1];
  var p=vid.play();if(p&&p.catch)p.catch(function(){});grid.querySelectorAll('.v').forEach(function(b){b.classList.toggle('on',+b.dataset.i===i)});window.scrollTo({top:document.getElementById('player').offsetTop-8,behavior:'smooth'})}
 grid.onclick=function(e){var b=e.target.closest('.v');if(b){playAll=false;play(+b.dataset.i)}};
 document.getElementById('all').onclick=function(){playAll=true;play(0)};
