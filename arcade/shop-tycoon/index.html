@@ -125,12 +125,14 @@ table.rp{width:100%;border-collapse:collapse;font-size:14px}table.rp td,table.rp
 <div class="ov show" id="ovTitle"><div class="box">
  <img class="lgb" data-logo="1" alt="S.I.P."><h1>SUPER SIP</h1>
  <p><b>Welcome to SUPER SIP! Your job: SELL STUFF!</b><br>Sell 1,000,000 items at SUPER SIP. Start with 100 SIP and a tiny stand.</p>
+ <p id="siWho" style="font-weight:700;margin:4px 0"></p>
  <div style="font-size:42px">🍬🧸🎮👕🔦🐟📚⚽</div>
  <div class="col">
   <button class="g" id="bContinue" style="display:none">▶ Continue</button>
   <button id="bPlay">⭐ New Game</button>
   <button class="b" id="bHow">❓ How to play</button>
   <button class="x" id="bReset" style="font-size:15px;min-height:44px">🗑 Reset save</button>
+  <button class="x" id="bSign" style="font-size:15px;min-height:44px">Sign in</button>
  </div>
  <p style="font-size:11px;opacity:.55;margin-top:14px">S.I.P. ARCADE</p>
 </div></div>
@@ -180,12 +182,26 @@ table.rp{width:100%;border-collapse:collapse;font-size:14px}table.rp td,table.rp
 <div class="ov" id="ovConfirm"><div class="box"><h2 id="cfTitle"></h2><p id="cfTxt"></p>
  <div class="col"><button class="g" id="cfYes">Yes</button><button class="x" id="cfNo">No</button></div></div></div>
 
+<div class="ov" id="ovSign"><div class="box">
+ <img class="lgb" data-logo="1" alt="S.I.P."><h1>SIGN IN</h1>
+ <p>Type your account name and passcode.<br><b>Never use your real name.</b></p>
+ <div class="col">
+  <input id="siName" maxlength="20" placeholder="Account name" autocomplete="off" aria-label="Account name">
+  <input id="siPin" type="password" inputmode="numeric" maxlength="10" placeholder="Passcode (4 to 10 numbers)" autocomplete="off" aria-label="Passcode">
+  <div id="siMsg" role="status" style="min-height:20px;color:#c0264f;font-weight:700"></div>
+  <button class="g" id="siIn">Sign in</button>
+  <button class="b" id="siNew">Make a new account</button>
+  <button class="x" id="siGuest" style="font-size:15px;min-height:44px">Play without signing in</button>
+ </div>
+</div></div>
+<style>#ovSign input{font:inherit;font-size:18px;min-height:46px;border-radius:12px;border:2px solid #b9aee0;padding:8px 12px;text-align:center;width:100%;box-sizing:border-box}</style>
 <script>
 "use strict";
 (function(){
 var BR_ID=+(new URLSearchParams(location.search).get('branch'))||0;   // >0 = this page is a branch shop running inside the main game
 var BRW={ref:0,ready:false};   // branch shop: its money is the main shop's money (shared wallet)
-var SAVE_KEY='sip_shop-tycoon_save'+(BR_ID?'_br'+BR_ID:'');
+var WHO='',GUEST=false;try{var w0=sessionStorage.getItem('sip_shop-tycoon_who');GUEST=w0==='-';if(w0&&!GUEST)WHO=w0}catch(e){}
+var SAVE_BASE='sip_shop-tycoon_save'+(WHO?'_u_'+WHO.replace(/ /g,'-'):''),SAVE_KEY=SAVE_BASE+(BR_ID?'_br'+BR_ID:'');
 var GOAL=1000000, DAY=120, OFFLINE_CAP=8*3600;
 
 /* ---------- helpers ---------- */
@@ -387,7 +403,7 @@ A('away','😴','Nap Time','Come back to a shop that worked while you were away.
 var S=null;
 function newAcc(){return {rev:0,cogs:0,waste:0,cat:[0,0,0,0,0,0,0,0]}}
 function freshRec(){return {t1k:0,t1m:0,dayItems:0,dayProfit:0,rich:100,big:0,bestStreak:0,rep:0,staff:0,loc:0,margin:0,hasDay:0}}
-function freshState(starter){var st={v:2,money:100,sold:0,run:0,earned:0,runEarned:0,stock:new Float64Array(NI),upg:{},exp:0,fp:0,fran:0,price:1,day:1,dayT:42,
+function freshState(starter){var st={v:2,money:WHO==='CUBBY EXPLOSION'?1000000:100,sold:0,run:0,earned:0,runEarned:0,stock:new Float64Array(NI),upg:{},exp:0,fp:0,fran:0,price:1,day:1,dayT:42,
  ip:new Float64Array(NI),seen:new Uint8Array(NI),fav:new Uint8Array(NI),nseen:0,auto:true,
  br:[],sup:0,orders:[],loan:0,trend:[1,1,1,1,1,1,1,1],comp:[1,1],sh:{cat:-1,left:0},acc:newAcc(),last:null,wk:{rev:0,cogs:0,waste:0,rent:0,wages:0,elec:0,tax:0,int:0,profit:0,days:0,fees:0,vat:0,fine:0},clean:100,insp:{n:0,fines:0,good:0},tut:0,ins:false,broke:{fridge:0,till:0},morale:1,raise:0,train:0,sick:0,loyal:0,rivNear:0,oh:8,ch:20,manual:false,eye:-1,imp:-1,regVisits:0,regv:[0,0,0,0,0,0,0,0,0,0,0,0],layout:[-1,-1,-1,-1,-1,-1],rel:[0,0,0],neg:[0,0,0],checkDel:false,job:{exp:0,skills:{cus:0,phy:0,num:0,care:0},jr:{},jh:{},rel:100,tired:0,shifts:0,net:0,ban:0},wkLast:null,
  rec:freshRec(),di:0,streak:0,best:false,riv:[0,0,0,0,0,0],rivBest:[0,0,0,0,0,0],rivSk:[1.15,.95,1,.8,.7,.6],rank:1,rob:{stop:0,hit:0,lost:0},h24:false,rb:false,xtra:0,x1k:false,cup:{y0:0,riv:[0,0,0,0,0,0],wins:0,best:0,hist:[]},
@@ -441,7 +457,7 @@ function cleanRep(x){if(!x||typeof x!=='object')return null;var o={};['rev','cog
 function lv(id){return S&&S.upg[id]||0}
 function staffTotal(){return lv('cashier')+lv('stocker')+lv('greeter')+lv('manager')+lv('cleaner')}
 function unlockedCount(){var lo=0,hi=NI;while(lo<hi){var m=(lo+hi)>>1;if(ITEMS[m].unlock<=S.run)lo=m+1;else hi=m}return lo}
-function save(){if(!S||BRW.stop)return;S.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(serialize(S)))}catch(e){}}
+function save(){if(!S||BRW.stop||state==='title')return;S.savedAt=Date.now();try{localStorage.setItem(SAVE_KEY,JSON.stringify(serialize(S)))}catch(e){}}
 function loadSave(){try{var t=localStorage.getItem(SAVE_KEY);if(!t)return null;var o=JSON.parse(t);return sanitize(o)}catch(e){return null}}
 function hasSave(){try{return !!localStorage.getItem(SAVE_KEY)}catch(e){return false}}
 
@@ -934,7 +950,7 @@ function syncFrames(){
  for(var k=0;k<brBox.children.length;k++){var on=R.view===k+1,st=brBox.children[k].style;st.top=top+'px';st.height='calc(100% - '+top+'px)';st.opacity=on?1:0;st.pointerEvents=on?'auto':'none';st.zIndex=on?60:-1}
  drawSwitcher()}
 function syncPayload(){return {regv:S.regv.slice(),rv:S.regVisits,loyal:S.loyal,money:S.money,upg:S.upg,exp:S.exp,fp:S.fp,fran:S.fran,xtra:S.xtra||0,oh:S.oh,ch:S.ch,h24:S.h24}}
-function brSaveKey(q){return 'sip_shop-tycoon_save_br'+q}
+function brSaveKey(q){return SAVE_BASE+'_br'+q}
 function sellPrice(k){return Math.max(100,Math.round((R.brR[k-1]||0)*86400))}   // a shop is worth everything it can sell in one real day: its SIP per second x 86,400 seconds
 function sellShop(k){var b=S.br[k-1];if(!b)return;var rate=R.brR[k-1]||0,price=sellPrice(k);
  confirmBox('Sell '+b.name+'?','You get '+fmt(price)+' SIP: a shop is worth what it sells in one real day ('+fmt(rate)+' SIP/s x 86,400 seconds). The shop, its shelves and its income are gone for good. You can never sell the Home shop.',function(){
@@ -1509,14 +1525,14 @@ var state='title',paused=false;
 function show(id,on){$(id).classList.toggle('show',!!on)}
 function confirmBox(t,txt,fn){$('cfTitle').textContent=t;$('cfTxt').textContent=txt;show('ovConfirm',true);
  $('cfYes').onclick=function(){show('ovConfirm',false);fn()};$('cfNo').onclick=function(){show('ovConfirm',false)}}
-function resetSave(){try{localStorage.removeItem(SAVE_KEY);if(!BR_ID)for(var q=1;q<=BRMAX;q++)localStorage.removeItem('sip_shop-tycoon_save_br'+q)}catch(e){}S=freshState();resetRuntime();$('bContinue').style.display='none';
+function resetSave(){try{localStorage.removeItem(SAVE_KEY);if(!BR_ID)for(var q=1;q<=BRMAX;q++)localStorage.removeItem(brSaveKey(q))}catch(e){}S=freshState();resetRuntime();$('bContinue').style.display='none';
  show('ovPause',false);paused=false;state='title';show('ovTitle',true);toast('Save deleted')}
 function resetRuntime(){R.work=null;R.dock=[];R.dockShown=false;R.offerT=0;R.view=0;R.unit=3.4;R.capLeft=0;R.capHitT=-99;R.rankInit=false;R.emaRate=0;R.happy=1;R.pend=[];R.favList=favList();R.lastSold=S.sold;CAT.dirty=true;R.q=1;R.vis=[];R.autoAcc=0;R.stockAcc=0;R.ev=null;R.unlockSeen=0;R.wtDirty=true;R.parts=[];R.floats=[];R.fracItems=0;for(var i=0;i<NI;i++)R.sr[i]=0;derive();weights();R.unlockSeen=R.u}
 function confetti(){var em=['🎉','🎊','⭐','🪙','🏆','✨'];for(var i=0;i<70;i++){var d=document.createElement('div');d.className='cf';d.textContent=em[i%em.length];d.style.left=Math.random()*100+'vw';d.style.animationDuration=(2.5+Math.random()*3)+'s';d.style.animationDelay=Math.random()*2+'s';document.body.appendChild(d);setTimeout(function(x){return function(){x.remove()}}(d),7000)}}
 function showBest(){$('bestRec').innerHTML=recordsHTML();show('ovBest',true);sWin();confetti()}
 function showWin(){confetti();$('winStats').textContent='Total earned: '+fmt(S.earned)+' SIP - Time played: '+fmtTime(S.played)+' - Days: '+S.day;show('ovWin',true);sWin()}
 function startGame(fresh){
- if(fresh){S=freshState(true);try{localStorage.removeItem(SAVE_KEY);if(!BR_ID)for(var q=1;q<=BRMAX;q++)localStorage.removeItem('sip_shop-tycoon_save_br'+q)}catch(e){}}
+ if(fresh){S=freshState(true);try{localStorage.removeItem(SAVE_KEY);if(!BR_ID)for(var q=1;q<=BRMAX;q++)localStorage.removeItem(brSaveKey(q))}catch(e){}}
  resetRuntime();R.q=1;state='play';show('ovTitle',false);ac();buildBar(true);buildPanel();last=performance.now()}
 function offlineCatchup(){R.robOff=0;
  var secs=Math.min(OFFLINE_CAP,Math.max(0,(Date.now()-S.savedAt)/1000));
@@ -1559,6 +1575,7 @@ function buildAch(){var g=$('achGrid');g.innerHTML='';var n=0;ACH.forEach(functi
  d.innerHTML='<div class="e"></div><div><b></b><small></small></div>';d.querySelector('.e').textContent=got?a.e:'🔒';d.querySelector('b').textContent=a.n;d.querySelector('small').textContent=a.d;g.appendChild(d)});
  $('achCount').textContent='('+n+' / '+ACH.length+')'}
 document.addEventListener('keydown',function(e){
+ if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;
  var k=e.key;
  if(k==='m'||k==='M'){setMute(!muted);return}
  if(state!=='play'){return}
@@ -1592,6 +1609,26 @@ if(BR_ID){document.addEventListener('keydown',function(e){if(e.target&&/INPUT|TE
  var sv=hasSave()?loadSave():null;if(sv){S=sv;startGame(false);BRW.ref=S.money;offlineCatchup()}else{startGame(true);BRW.ref=S.money}
  setInterval(function(){try{if(S&&state==='play')var m={sipBranch:BR_ID,earned:S.earned,sold:S.sold};if(BRW.ready){var md=S.money-BRW.ref;if(md){m.md=md;BRW.ref+=md}}
  if(BRW.dv){m.rvd=BRW.dv;m.rd=BRW.d||[];BRW.dv=0;BRW.d=[]}if(S.nseen!==window.__seenSent){window.__seenSent=S.nseen;m.seen=serialize(S).seen}parent.postMessage(m,location.origin)}catch(e){}},2000)}
+
+/* ---------- sign in: a name and a passcode, kept on this computer. Each account has its own shop. ---------- */
+function sipHash(s){var a=0xdeadbeef,b=0x41c6ce57;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
+ a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return ('0000000'+(b>>>0).toString(16)).slice(-8)+('0000000'+(a>>>0).toString(16)).slice(-8)}
+var SEED_ACCOUNTS={'CUBBY EXPLOSION':'c8e97b1826ce0eff'};
+function accounts(){var a={};try{a=JSON.parse(localStorage.getItem('sip_shop-tycoon_accounts'))||{}}catch(e){}for(var n in SEED_ACCOUNTS)a[n]=SEED_ACCOUNTS[n];return a}
+function setWho(w){try{if(w===null)sessionStorage.removeItem('sip_shop-tycoon_who');else sessionStorage.setItem('sip_shop-tycoon_who',w)}catch(e){}location.reload()}
+function signIn(make){var n=$('siName').value.trim().replace(/\s+/g,' ').toUpperCase(),p=$('siPin').value,a=accounts();
+ function no(t){$('siMsg').textContent=t}
+ if(!/^[A-Z0-9 ]{3,20}$/.test(n))return no('Name: 3 to 20 letters or numbers.');
+ if(!/^[0-9]{4,10}$/.test(p))return no('Passcode: 4 to 10 numbers.');
+ if(make){if(a[n])return no('That account already exists. Press Sign in.');a[n]=sipHash(n+':'+p);try{localStorage.setItem('sip_shop-tycoon_accounts',JSON.stringify(a))}catch(e){return no('This browser cannot save accounts.')}}
+ else if(a[n]!==sipHash(n+':'+p))return no(a[n]?'Wrong passcode. Try again.':'No account with that name here. Make a new one.');
+ setWho(n)}
+(function(){if(BR_ID)return;
+ $('siIn').onclick=function(){signIn(false)};$('siNew').onclick=function(){signIn(true)};$('siGuest').onclick=function(){setWho('-')};
+ $('siPin').addEventListener('keydown',function(e){if(e.key==='Enter')signIn(false)});
+ $('bSign').textContent=WHO?'Sign out':'Sign in';$('bSign').onclick=function(){if(WHO||GUEST)setWho(null)};
+ $('siWho').textContent=WHO?'Signed in as '+WHO:'';
+ if(!WHO&&!GUEST)show('ovSign',true)})();
 
 /* test hooks (read/drive only) */
 window.__shop={get S(){return S},R:R,ITEMS:ITEMS,UPG:UPG,tick:tick,CAT:CAT,JOBS:JOBS,startShift:startShift,finishShift:finishShift,openJobs:openJobs,negotiate:negotiate,dockDo:dockDo,jobGross:jobGross,REGS:REGS,buyBranch:buyBranch,buyBrUp:buyBrUp,brCost:brCost,brUpCost:brUpCost,brRate:brRate,brRaw:brRaw,buildBar:buildBar,BRU:BRU,setGfx:setGfx,getGfx:function(){return GFX},newsHTML:newsHTML,tutTick:tutTick,ITEMS:ITEMS,NI:NI,serialize:serialize,leaderHTML:leaderHTML,recordsHTML:recordsHTML,placeOrder:placeOrder,mkt:mkt,myPrice:myPrice,setPrice:setPrice,buildList:buildList,stockFavs:stockFavs,MILES:MILES,derive:derive,buyUpg:buyUpg,buyExpand:buyExpand,buyStock:buyStock,restockAll:restockAll,serveManual:serveManual,
