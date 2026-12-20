@@ -480,7 +480,7 @@ function curEvent(){return R.ev}
 function derive(){
  var d={};
  d.sp=(1+0.05*lv('manager'))*(1+0.08*lv('scanner'))*(1+0.06*S.train)*(0.75+0.25*S.morale)*(S.sick>0?0.8:1);
- d.cr=Math.min(1e6,lv('cashier')*0.22*d.sp*1.2*staffBoost(lv('cashier'),1000/0.264))*(S.broke.till?0.5:1)*(R.work?0.7:1);
+ d.cr=Math.min(1e63,lv('cashier')*0.22*d.sp*1.2*staffBoost(lv('cashier'),2e63/264))*(S.broke.till?0.5:1)*(R.work?0.7:1);
  d.stockRate=lv('stocker')*2.5*d.sp*staffBoost(lv('stocker'),8000);
  var ads=lv('flyers')*.05+lv('radio')*.08+lv('tv')*.12+lv('bill')*.2+lv('holiday')*.8+lv('super')*1.5;
  d.ads=ads;
