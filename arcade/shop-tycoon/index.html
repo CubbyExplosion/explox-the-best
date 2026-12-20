@@ -819,7 +819,7 @@ function buyUpg(id){var u=UBY[id];if(!u)return false;var l=lv(id);if(l>=upMax(u)
  if(S.money<c){sBad();return false}S.money-=c;S.upg[id]=l+1;sBuy();derive();
  if(u.k==='staff')toast(u.e+' Hired: '+u.n+' #'+(l+1));if(id==='ac')toast('AC level '+(l+1)+': more people are coming in to cool down');if(id==='magnet')toast('🧲 The Human Magnet is on: 500% more people!',true);if(id==='signal'){ringAll();toast('Ring ring! Every phone in town got your advert: +57% customers',true)}return true}
 function hireMax(id){var u=UBY[id],n=0;derive();while(lv(id)<upMax(u)){var c=upCost(u);if(S.money<c)break;S.money-=c;S.upg[id]=lv(id)+1;n++}
- if(!n){sBad();return 0}sBuy();derive();save();toast(u.e+' Hired '+n+' more: '+u.n+' is now level '+lv(id),true);return n}
+ if(!n){sBad();return 0}sBuy();derive();save();toast(u.e+(u.k==='staff'?' Hired ':' Bought ')+n+' more: '+u.n+' is now level '+lv(id),true);return n}
 function buyExpand(){if(S.exp>=MAXE)return false;var c=expCost(S.exp);if(S.money<c){sBad();return false}
  S.money-=c;S.exp++;sLevel();toast('🏬 Expanded: '+LOCS[S.exp]+'!');derive();R.wtDirty=true;return true}
 function jobLvl(sk){return Math.floor(S.job.skills[sk])}
@@ -1061,7 +1061,7 @@ function buildPanel(){
   var hh=document.createElement('div');hh.className='h';
   hh.textContent=tabNow==='staff'?'Staff cost wages every day. More space means more staff (expand the shop!).':tabNow==='ads'?'Family-friendly adverts bring in more customers.':'Make your shop better.';elPanel.appendChild(hh);
   UPG.filter(function(u){return kinds.indexOf(u.k)>=0}).forEach(function(u){var r=mkRow(elPanel,u.e);
-   var b=mkBtn(r,'Buy','g',function(){buyUpg(u.id)}),bm=u.k==='staff'?mkBtn(r,'Max','p',function(){hireMax(u.id)}):null;
+   var b=mkBtn(r,'Buy','g',function(){buyUpg(u.id)}),bm=upMax(u)>1?mkBtn(r,'Max','p',function(){hireMax(u.id)}):null;
    rows.push(function(){var l=lv(u.id),mx=upMax(u);r.n.textContent=u.n+'  Lv '+l+' / '+mx;
     var extra='';if(u.id==='cashier')extra=' Serving '+fmt(R.derived.cr)+' customers/s.';
     if(u.id==='stocker')extra=' Ordering '+fmt(R.derived.stockRate)+' items/s.';
