@@ -1377,7 +1377,7 @@ function outside(x0,y0,w,h,hr,dt,lite){
  cx.restore()}}
 function animVis(dt){var vis=R.vis,pos=0;
  for(var i=vis.length-1;i>=0;i--){var c=vis[i];if(c.leave){c.fade=(c.fade||0)+dt*.55;c.x-=120*dt;c.walk=true;if(c.fade>=1)vis.splice(i,1)}}
- for(var i=0;i<vis.length;i++){var c=vis[i];if(c.leave)continue;c.tx=150+pos*118;pos++;var dx=c.tx-c.x,sp=260*dt;c.x+=Math.abs(dx)<sp?dx:(dx>0?sp:-sp);c.walk=Math.abs(dx)>3;if(c.shake>0)c.shake-=dt}}
+ for(var i=0;i<vis.length;i++){var c=vis[i];if(c.leave)continue;c.tx=150+pos*118;pos++;var dx=c.tx-c.x,sp=900*dt;c.x+=Math.abs(dx)<sp?dx:(dx>0?sp:-sp);c.walk=Math.abs(dx)>3;if(c.shake>0)c.shake-=dt}}
 function person(x,y,li,fr,al,flip){var sp=personSprite(li,fr),sc=LOOKS[li].sc;
  cx.globalAlpha=al*.35;var g=cx.createRadialGradient(x,y+2,2,x,y+2,24*sc);g.addColorStop(0,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.save();cx.translate(x,y+2);cx.scale(1,.28);cx.translate(-x,-y-2);cx.beginPath();cx.arc(x,y+2,24*sc,0,6.3);cx.fill();cx.restore();
  var bob=fr===8?Math.sin(R_t*2.2+x*.05)*0.8:0;cx.globalAlpha=al;
@@ -1499,7 +1499,7 @@ function drawCartoon(dt){
  for(var i=vis.length-1;i>=0;i--){var c=vis[i];
   if(c.leave){c.x+= (c.leave===2?-1:1)*0; c.fade=(c.fade||0)+dt*3;c.y=(c.y||0)-dt*60;if(c.fade>=1)vis.splice(i,1)}}
  for(var i=0;i<vis.length;i++){var c=vis[i];if(c.leave)continue;c.tx=150+pos*118;pos++;}
- for(var i=0;i<vis.length;i++){var c=vis[i];c.x+=(c.tx-c.x)*Math.min(1,dt*6);if(c.shake>0)c.shake-=dt}
+ for(var i=0;i<vis.length;i++){var c=vis[i];c.x+=(c.tx-c.x)*Math.min(1,dt*16);if(c.shake>0)c.shake-=dt}
  for(var i=0;i<vis.length;i++){var c=vis[i];var al=c.leave?Math.max(0,1-(c.fade||0)):1;cx.globalAlpha=al;
   var cxx=c.x+(c.shake>0?Math.sin(R_t*60)*4:0),cy=262+(c.y||0)+Math.sin(R_t*5+c.bounce)*2;
   cx.font='50px sans-serif';cx.textAlign='center';cx.fillText(c.type.e,cxx,cy);
